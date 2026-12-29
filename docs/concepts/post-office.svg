@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="480" viewBox="0 0 480 480" role="img" aria-labelledby="title description" stroke-linecap="round" stroke-linejoin="round">
+  <title id="title">云端邮局 · 加急邮件 · 第五拍</title>
+  <desc id="description">从左到右，1 号向 2 号传丙，3 号向 4 号传乙，5 号向 6 号传甲。双数帽号的队友已经张好网。</desc>
+  <defs>
+    <style>
+      text { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; fill: #22314a; font-weight: 700; text-anchor: middle; }
+      .latin { font-family: "Arial", sans-serif; font-size: 17px; }
+      .label { font-size: 14px; }
+      .ink { stroke: #22314a; stroke-width: 3; }
+    </style>
+    <pattern id="canopy" width="60" height="48" patternUnits="userSpaceOnUse">
+      <path fill="#da5147" d="M0 0H30V26a15 15 0 0 1-30 0Z"/>
+      <path fill="#fff2d4" d="M30 0H60V26a15 15 0 0 1-30 0Z"/>
+    </pattern>
+    <pattern id="wood" width="40" height="160" patternUnits="userSpaceOnUse">
+      <rect width="40" height="160" fill="#ffdc9b"/>
+      <path d="M4 0V160" stroke="#efc37b" stroke-width="3"/>
+      <path d="M8 0V160" stroke="#ffe7b0" stroke-width="2"/>
+    </pattern>
+    <g id="cloud" fill="#fff8df">
+      <circle cx="-20" r="12"/><circle cy="-7" r="18"/><circle cx="18" r="14"/><rect x="-35" width="72" height="14" rx="7"/>
+    </g>
+    <g id="pass">
+      <path d="M0 236C8 138 64 138 74 232" fill="none" stroke="#314563" stroke-width="3.5" stroke-dasharray="4 7"/>
+      <path d="M65 224L74 235L81 222" fill="none" class="ink"/>
+      <g transform="translate(37 162) rotate(-10)" class="ink">
+        <path d="M-31 -5H-26M-37 2H-27M-29 9H-26" stroke="#497a8a" stroke-width="2.5"/>
+        <rect x="-20" y="-14" width="40" height="28" rx="4" fill="#fff9e8"/>
+        <path d="M-18 -11L0 3L18 -11M-17 10L-6 -1M17 10L6 -1" fill="none" stroke-width="2.2"/>
+        <circle cy="3" r="5.5" fill="currentColor" stroke-width="2"/>
+      </g>
+      <path d="M0 246l-4 11m-7-16-8 7m29-5 3 9" fill="none" stroke="#b06930" stroke-width="3"/>
+      <g transform="translate(74 253)" class="ink">
+        <path d="M-22 50L-27 -1M22 50L27 -1" stroke="#81573a"/>
+        <path d="M-27 -5Q0 52 27 -5Z" fill="#a5ecd5"/>
+        <path d="M-17 2l14 16m-2-14 10 14M17 2 3 18M5 4-5 18" stroke="#449a89" stroke-width="1.6"/>
+        <ellipse cy="-4" rx="28" ry="6" fill="#fff2c1"/>
+      </g>
+    </g>
+    <g id="jersey" class="ink">
+      <ellipse rx="22" ry="4" fill="#22314a" fill-opacity=".17" stroke="none"/>
+      <path fill="none" stroke-width="6" d="M-8-13V-3H-13M8-13V-3H13M-14-19L-22-33M14-19L22-33"/>
+      <rect x="-17" y="-39" width="34" height="30" rx="10" fill="currentColor"/>
+      <rect x="-12" y="-29" width="24" height="14" rx="7" fill="#22314a" stroke="none"/>
+      <path d="M-5-24v4M5-24v4" stroke="#fff6d6" stroke-width="3.3"/>
+    </g>
+    <g id="pad">
+      <rect x="-30" y="343" width="60" height="38" rx="7" fill="#fff4d7" stroke="#8b5136" stroke-width="2.5"/>
+      <rect x="-31" y="341" width="62" height="9" rx="4" fill="currentColor" class="ink"/>
+      <circle cx="-20" cy="365" r="2.4" fill="#d4ad6f"/><circle cx="20" cy="365" r="2.4" fill="#d4ad6f"/>
+    </g>
+  </defs>
+
+  <!-- The upper board is an annotation for this design drawing. -->
+  <rect width="480" height="480" fill="#a6dfdf"/>
+  <use xlink:href="#cloud" transform="translate(5 129) scale(1.25)"/>
+  <use xlink:href="#cloud" transform="translate(174 152) scale(.7)"/>
+  <use xlink:href="#cloud" transform="translate(326 125) scale(.8)"/>
+  <use xlink:href="#cloud" transform="translate(462 158) scale(1.5)"/>
+  <path fill="#80c7be" d="M0 195L24 173L48 195V214H116L146 185L176 214H270V204L299 174L328 204V221H411L449 184L480 214V264H0Z"/>
+  <path fill="#ffd87f" d="M12 201h8v13h-8zM28 201h8v13h-8zM142 206h8v14h-8zM295 196h8v16h-8zM438 212h8v14h-8z"/>
+  <rect y="234" width="480" height="246" fill="url(#wood)"/>
+  <rect y="224" width="480" height="13" fill="#bb7041"/>
+  <path d="M0 225H480" stroke="#ffe0a0" stroke-width="5"/>
+  <rect width="480" height="46" fill="url(#canopy)"/>
+  <rect width="480" height="8" fill="#ad3c37"/>
+  <path d="M92 26V61M388 26V61" stroke="#734337" stroke-width="5"/>
+  <rect x="61" y="55" width="358" height="47" rx="12" fill="#a85c42"/>
+  <rect x="61" y="50" width="358" height="47" rx="12" fill="#fff3cf" class="ink"/>
+  <rect x="68" y="57" width="65" height="33" rx="7" fill="#28455d"/>
+  <text x="100" y="80" class="latin" style="fill:#fff3cf">2-3</text>
+  <text x="217" y="81" font-size="21" letter-spacing="4">加急邮件</text>
+  <path d="M300 60V86" stroke="#d0a16a" stroke-width="2"/>
+  <text x="358" y="80" font-size="17">第 5 拍</text>
+  <use xlink:href="#pass" x="55" color="#ec7553"/>
+  <use xlink:href="#pass" x="203" color="#a488de"/>
+  <use xlink:href="#pass" x="351" color="#f8ce42"/>
+  <text x="92" y="134" font-size="19">丙</text>
+  <text x="240" y="134" font-size="19">乙</text>
+  <text x="388" y="134" font-size="19">甲</text>
+
+  <rect y="347" width="480" height="133" fill="#b56d49"/>
+  <path d="M0 388H480" stroke="#87402e" stroke-width="5"/>
+  <g transform="translate(55 0)" color="#56bbff">
+    <use xlink:href="#pad"/>
+    <text y="372" class="latin">A</text>
+    <g transform="translate(0 341)">
+      <use xlink:href="#jersey"/>
+      <path d="M-19-32Q-19-57 0-57T19-32Z" fill="currentColor" class="ink"/>
+      <text class="latin" y="-36">1</text>
+    </g>
+  </g>
+  <g transform="translate(129 0)" color="#ff9648">
+    <use xlink:href="#pad"/>
+    <text y="372" class="latin">B</text>
+    <g transform="translate(0 341)">
+      <use xlink:href="#jersey"/>
+      <path d="M-19-32V-47Q-19-54-12-54H12Q19-54 19-47V-32Z" fill="currentColor" class="ink"/>
+      <text class="latin" y="-36">2</text>
+    </g>
+  </g>
+  <g transform="translate(203 0)" color="#7bdf86">
+    <use xlink:href="#pad"/>
+    <text y="372" class="latin">C</text>
+    <g transform="translate(0 341)">
+      <use xlink:href="#jersey"/>
+      <path d="M-20-32L-16-48 0-59 16-48 20-32Z" fill="currentColor" class="ink"/>
+      <text class="latin" y="-36">3</text>
+    </g>
+  </g>
+  <g transform="translate(277 0)" color="#ff8eae">
+    <use xlink:href="#pad"/>
+    <text y="372" class="latin">D</text>
+    <g transform="translate(0 341)">
+      <use xlink:href="#jersey"/>
+      <path d="M-19-32L-21-55-9-51Q0-56 9-51L21-55 19-32Z" fill="currentColor" class="ink"/>
+      <text class="latin" y="-36">4</text>
+    </g>
+  </g>
+  <g transform="translate(351 0)" color="#bb9aff">
+    <use xlink:href="#pad"/>
+    <text y="372" class="latin">E</text>
+    <g transform="translate(0 341)">
+      <use xlink:href="#jersey"/>
+      <path d="M-19-32L-21-46-10-55H10L21-46 19-32Z" fill="currentColor" class="ink"/>
+      <text class="latin" y="-36">5</text>
+    </g>
+  </g>
+  <g transform="translate(425 0)" color="#43e2d7">
+    <use xlink:href="#pad"/>
+    <text y="372" class="latin">F</text>
+    <g transform="translate(0 341)">
+      <use xlink:href="#jersey"/>
+      <path d="M-18-32L-15-54H15L18-32Z" fill="currentColor" class="ink"/>
+      <text class="latin" y="-36">6</text>
+    </g>
+  </g>
+  <rect x="18" y="402" width="444" height="60" rx="12" fill="#fff4d7" stroke="#894832" stroke-width="2"/>
+  <path d="M166 414V450M314 414V450" stroke="#e2bb7c" stroke-width="2"/>
+  <g class="label">
+    <text x="92" y="427">1 号 → 2 号</text><text x="92" y="448" style="fill:#964031">丙 · 第一棒</text>
+    <text x="240" y="427">3 号 → 4 号</text><text x="240" y="448" style="fill:#694a9d">乙 · 第三棒</text>
+    <text x="388" y="427">5 号 → 6 号</text><text x="388" y="448" style="fill:#86530c">甲 · 第五棒</text>
+  </g>
+</svg>
