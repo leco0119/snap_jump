@@ -18,5 +18,12 @@ static inline int turf(int x)
 }
 
 void sj_motion(sj_game_t *game);
+void sj_mine_step(sj_game_t *game);
+void sj_mine_checkpoint(sj_game_t *game, unsigned section);
 void sj_room(sj_game_t *game);
+void sj_mail_init(sj_game_t *game);
+void sj_mail_keys(sj_game_t *game, unsigned seat, unsigned mask);
+void sj_mail_step(sj_game_t *game);
+void sj_parcel_init(sj_game_t *game);
+void sj_parcel_step(sj_game_t *game);
 int sj_boundary(const sj_game_t *game, const sj_player_t *p);

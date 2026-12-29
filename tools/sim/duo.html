@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>咔嗒一起跳 · 双人联机</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#202f4a;--paper:#fffcf2;--gold:#ffce4f;--muted:#56647a;--gap:22px;--rim:12px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100svh;display:grid;place-items:center;user-select:none;color:var(--ink);
+  background:radial-gradient(circle,#e4dcbf 1.3px,transparent 1.5px) 0 0/21px 21px,#f6f0db;
+  font:15px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+main{width:min(96vw,1030px,max(720px,200svh - 590px));padding:14px 0;container:room / inline-size}
+h1,h2,p{margin:0}
+header,.brand,nav,button,#link,.guide,#levels,.line,.head,.detail{display:flex;align-items:center}
+header,.detail{justify-content:space-between}
+header,.brand,nav{gap:10px}
+h1{font-size:27px;letter-spacing:1px;line-height:1.25;font-weight:1000}
+.brand small{font-weight:bold;letter-spacing:1px;border-left:2px solid #c8c3ac;padding-left:12px;color:var(--muted)}
+#link{gap:5px;font-weight:800;font-size:14px;color:var(--muted);margin-right:8px}
+#link[data-status=ok]{color:#18624d}
+#link[data-status=error]{color:#9b361d}
+#networkToggle svg{width:14px;height:14px}
+#networkToggle[aria-expanded=true]{background:#d4ebfa}
+#networkToggle[aria-expanded=true] svg{transform:rotate(180deg)}
+#networkPanel{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 12px;margin-top:14px;
+  font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.profiles{display:flex;gap:7px}
+.profiles button{font-size:13px;border-radius:9px;padding:4px 12px;box-shadow:0 2px var(--ink)}
+.profiles button[aria-pressed=true]{background:#a5ddff}
+#cut{background:#ffe0c9}
+#parameters{color:var(--ink);font-weight:bold}
+#conditions,#networkNote{text-align:right}
+#totals,#conditions{white-space:pre-wrap}
+#snapshotStats{display:block;font-size:12px}
+#networkNote.warn{color:#9b361d}
+#networkPanel:not([hidden])~.stage{max-width:max(654px,200svh - 752px);margin-inline:auto}
+#demo{background:#c3f1da}
+#demo[aria-pressed=true]{background:#ffe292}
+button{font:inherit;font-size:14px;font-weight:800;color:var(--ink);background:var(--paper);cursor:pointer;
+  border:2px solid var(--ink);border-radius:11px;justify-content:center;gap:6px;padding:6px 12px;
+  box-shadow:0 3px var(--ink);touch-action:none;white-space:nowrap;-webkit-touch-callout:none}
+button:focus-visible{outline:3px solid #167cb5;outline-offset:4px}
+button:hover{background:#fff0b6}
+button:active{transform:translateY(3px);box-shadow:none;background:var(--gold)}
+button:disabled{opacity:.6;cursor:default}
+button svg,#link svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5}
+kbd{font:700 13px/1.4 system-ui;background:#fffdf6;border:1px solid #c0bba6;border-bottom-width:2px;padding:0 5px;border-radius:5px}
+.guide{margin:15px 0 17px;background:var(--paper);border:2px solid var(--ink);border-radius:17px;gap:17px;
+  padding:9px 17px;box-shadow:0 3px var(--ink)}
+#levels{display:grid;grid-template-columns:repeat(5,minmax(40px,1fr));gap:6px 7px}
+#levels button{width:48px;padding:1px 0;font:850 14px/1.45 system-ui;border-radius:8px;box-shadow:0 2px var(--ink)}
+#levels button.done{background:#b3f1d2}
+#levels button[aria-pressed=true],#next{background:var(--gold)}
+.brief{flex:1;border-left:2px solid #e4dec8;padding-left:17px}
+.line{gap:4px 13px;flex-wrap:wrap}
+h2{font-size:18px;font-weight:900;white-space:nowrap}
+#meter{color:#246351;font-size:13px;font-weight:800;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+#meter.fail{color:#9b361d}
+#tip{font-size:14px;line-height:1.55;min-height:1.55em}
+.stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+section{min-width:0;--coat:#56bcff}
+section+section{--coat:#ff994c}
+.shell{border:3px solid var(--ink);padding:0 calc(var(--rim) - 3px) calc(var(--rim) - 3px);background:#344768;
+  box-shadow:0 5px var(--ink),inset 0 2px #ffffff45;border-radius:25px}
+.head{height:46px;color:white;gap:8px;padding:0 4px 2px;font-weight:bold;line-height:1}
+.badge{position:relative;width:29px;height:32px;border:2px solid var(--ink);border-radius:13px 13px 7px 7px;
+  background:var(--coat);color:var(--ink);font:900 14px/16px system-ui;text-align:center}
+.badge::after{content:"";position:absolute;bottom:1px;left:2px;height:11px;width:21px;border-radius:6px;
+  background:radial-gradient(ellipse 1.5px 3px at 30% 50%,white 96%,transparent),
+  radial-gradient(ellipse 1.5px 3px at 70% 50%,white 96%,transparent),var(--ink)}
+.action{margin-left:auto;color:#d0f9eb;font-size:14px}
+.screen{position:relative;overflow:hidden;border-radius:14px;outline:2px solid var(--ink)}
+canvas{display:block;width:100%;aspect-ratio:1;background:#91dfeb}
+.notice{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:19px;font-weight:bold;color:white;background:#1a2a4299}
+.notice.briefly{inset:10% 9% auto;background:var(--ink);border-radius:13px;border:2px solid var(--paper);padding:8px 0;font-size:16px}
+.bindings{font:700 12px/1.2 system-ui;color:#d4dff0;white-space:pre;
+  border-left:1px solid #ffffff4d;padding-left:8px}
+.guide .pad-layout{flex-shrink:0}
+@container(max-width:950px){.guide .pad-layout>span{display:none}}
+@container(max-width:850px){
+  .guide{flex-wrap:wrap;gap:8px 12px}
+  .guide .pad-layout{order:1;margin-left:auto}
+  .guide .brief{order:2;flex-basis:100%;border:0;padding:0}
+}
+.detail{margin:11px 4px 0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;user-select:text}
+.detail code{font-family:Consolas,monospace}
+.detail strong{color:var(--ink);font-weight:700}
+.detail.snapshot span{display:none}
+.detail.snapshot{gap:4px 10px;flex-wrap:wrap}
+@media(max-height:760px) and (min-width:741px){
+  main{width:min(96vw,1030px,max(700px,200svh - 486px));padding:8px 0}
+  #networkPanel:not([hidden])~.stage{max-width:max(654px,200svh - 648px)}
+  .brand svg{width:46px;height:40px}
+  .guide{margin:10px 0 13px;padding:6px 13px}
+  .head{height:39px}
+  .detail{margin-top:9px}
+}
+@container(max-width:855px){
+  .brand small{display:none}
+  nav{gap:7px}
+  nav button{padding-inline:8px}
+  #link{margin-right:0}
+  #networkPanel{font-size:12px}
+  .profiles button{padding-inline:8px}
+}
+@container(max-width:685px){
+  header{flex-wrap:wrap}
+  .brand{flex:1}
+  nav{display:contents}
+  .brand,#link{flex-basis:40%}
+  #link{justify-content:flex-end}
+  nav button{flex:1;padding-inline:4px}
+  #networkPanel{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  #conditions,#networkNote{text-align:left}
+  .profiles{width:100%;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+  .profiles button{flex:1;padding-inline:4px}
+}
+@media(max-width:850px){
+  :root{--gap:14px;--rim:10px}
+  #levels button{width:43px}
+  .guide{padding:8px 12px;gap:12px}
+  .brief{padding-left:12px}
+  #tip{font-size:13px}
+  .brand small{display:none}
+}
+@media(max-width:740px){
+  :root{--gap:10px;--rim:8px}
+  .brand svg{width:37px;height:34px}
+  h1{font-size:21px}
+  nav button{padding:6px 8px}
+  nav kbd,.detail span{display:none}
+  #levels{flex:1}
+  #levels button{width:100%;padding:3px 0}
+  .head{height:38px;font-size:14px}
+  .detail{justify-content:center}
+}
+@media(max-width:550px){
+  :root{--rim:6px}
+  h1{font-size:17px;letter-spacing:0}
+  .brand{gap:3px}
+  nav{gap:5px}
+  #link{font-size:12px;margin:0}
+  nav button{font-size:13px;padding:4px 6px}
+  header{flex-wrap:wrap;gap:6px}
+  nav{flex:1;justify-content:flex-end}
+  nav svg,#networkToggle svg,.detail code{display:none}
+  .shell{border-radius:15px}
+  .screen{border-radius:8px}
+  .head{gap:4px;padding:0;height:35px}
+  .head b,.action,.notice.briefly{font-size:12px}
+  .badge{transform:scale(.83);margin-left:-3px}
+  .guide #levels{flex-basis:100%}
+  .guide .pad-layout{margin:0;width:100%;justify-content:space-between}
+  .guide .pad-layout>span{display:block}
+  .stage{grid-template-columns:1fr}
+  .notice{font-size:15px}
+  .line{gap:8px;flex-wrap:wrap}
+}
+/* Keep both rows on screen without shrinking the guide or network readout. */
+main.group{width:min(97vw,max(928px,150svh - 232px),1460px);padding:8px 0}
+.group .brand svg{width:41px;height:35px}
+.group .guide{margin:10px 0 12px;padding:5px 13px}
+.group .stage{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 12px;
+  max-width:max(728px,150svh - 370px);margin-inline:auto}
+.group #networkPanel{margin-top:10px;gap:5px 10px;font-size:12px}
+.group #networkPanel:not([hidden])~.stage{max-width:max(728px,150svh - 514px)}
+#peers{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 8px;width:100%;color:var(--ink);font-weight:bold}
+#peers span{flex:1;white-space:nowrap;border-left:5px solid var(--coat);padding-left:6px}
+#peers .offline{color:#a33718}
+.group section{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;container:seat / inline-size;
+  background:#344768;color:white;
+  padding:3px 8px 4px;border-radius:18px;border:2px solid var(--ink);box-shadow:0 4px var(--ink),inset 0 2px #ffffff35}
+.group section.offline{border-color:#b84924;box-shadow:0 4px #b84924,inset 0 0 0 2px #ffe0c9}
+.group .shell{display:contents}
+.group .head{gap:6px;height:26px;padding:0;font-size:14px;white-space:nowrap}
+.group .badge{transform:scale(.81);margin-inline:-3px}
+.group .action{font-size:13px}
+.group .screen{border-radius:10px}
+.group .detail{color:#e8edf8;line-height:16px;font-size:12px;gap:3px;justify-content:space-between;
+  flex-wrap:nowrap;margin:0;white-space:nowrap}
+.group .detail strong{color:#e8edf8;font-weight:500}
+.group .detail code{font-size:11px}
+.group .notice,.group .notice.briefly{font-size:14px}
+.group .notice.briefly{padding:5px 0}
+@container room (max-width:745px){
+  .group .stage{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:9px}
+  .group .guide{padding:8px 10px}
+  .group .head,.group .action{font-size:12px}
+}
+@container room (max-width:505px){
+  .group .stage{grid-template-columns:1fr}
+  .group section{border-radius:14px;padding:3px 5px;gap:5px}
+  .group .head{gap:4px}
+  .group .detail{justify-content:center}
+  .group .detail code{display:none}
+  .group #networkNote{line-height:1.3}
+}
+@container seat (max-width:225px){.group .bindings{display:none}}
+@container seat (max-width:260px){
+  .group .detail code{font-size:10px}
+  .group .action,.group .head{font-size:12px}
+}
+</style>
+</head>
+<body>
+__TOUCH_PAD__
+<main>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 54 46" width="53" height="46" aria-hidden="true" stroke="#202f4a" stroke-width="3">
+      <g transform="rotate(-10 16 26)"><rect x="3" y="13" width="29" height="29" rx="9" fill="#56bcff"/><rect x="7" y="25" width="21" height="10" rx="5" fill="#202f4a"/><path d="M13 28v4m9-4v4" stroke="#fff"/></g>
+      <g transform="rotate(12 36 16)"><rect x="23" y="3" width="27" height="26" rx="8" fill="#ff994c"/><rect x="27" y="13" width="19" height="10" rx="5" fill="#202f4a"/><path d="M33 16v4m7-4v4" stroke="#fff"/></g>
+    </svg>
+    <h1>咔嗒一起跳</h1><small>双人联机</small>
+  </div>
+  <nav aria-label="房主操作">
+    <div id="link" role="status"><svg viewBox="0 0 24 24"><path d="M9 7H7a5 5 0 0 0 0 10h2m6 0h2a5 5 0 0 0 0-10h-2M8 12h8"/></svg><span>连接中</span></div>
+    <button id="networkToggle" aria-expanded="false" aria-controls="networkPanel">网络测试<svg viewBox="0 0 20 20"><path d="m4 7 6 6 6-6"/></svg></button>
+    <button id="demo" aria-pressed="false" title="在 1-3 演示搭肩、承重和断桥"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></svg><span>联机演示</span></button>
+    <button id="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg><span>暂停</span><kbd>P</kbd></button>
+    <button id="next" hidden><span>下一关</span><kbd>Enter</kbd></button>
+    <button id="reset"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg><span>重开</span><kbd>R</kbd></button>
+  </nav>
+</header>
+<div id="networkPanel" hidden>
+  <div class="profiles" role="group" aria-label="模拟网络环境">
+    <button data-profile="normal">正常</button>
+    <button data-profile="delay">延迟</button>
+    <button data-profile="loss">丢包</button>
+    <button data-profile="poor">混合弱网</button>
+    <button id="cut" title="2 秒后自动重连">断线 2 秒</button>
+  </div>
+  <div id="conditions"><span id="parameters"></span><span id="rate"></span><span id="snapshotStats" hidden></span></div>
+  <p id="totals"></p>
+  <p id="networkNote">仅模拟每条消息的单向延迟和丢包，不影响系统网络。</p>
+  <div id="peers" aria-label="各席位最近确认的模拟步" hidden></div>
+</div>
+<div class="guide">
+  <div id="levels" role="group" aria-label="选择关卡"></div>
+  <div class="brief">
+    <div class="line"><h2>初遇草原</h2><span id="meter"></span></div>
+    <p id="tip">正在等待两台模拟器…</p>
+  </div>
+</div>
+<div class="stage"></div>
+</main>
+<template id="player">
+  <section>
+    <div class="shell">
+      <div class="head"><div class="badge" aria-hidden="true"></div><b></b><span class="bindings"></span><span class="action"></span></div>
+      <div class="screen">
+        <canvas width="480" height="480"></canvas>
+        <div class="notice">正在连接…</div>
+      </div>
+    </div>
+    <div class="detail"><span></span><strong hidden></strong><code></code></div>
+  </section>
+</template>
+<script>
+'use strict';
+// The server supplies all loopback ports. Each frame and input uses its own process.
+const ports = __DUO_PORTS__;
+const $ = selector => document.querySelector(selector);
+const count=ports.length, group=count>2, near=Math.floor(count/2), far=count-near;
+const colors=['#56bcff','#ff994c','#89dc71','#ff8fa8','#bc9aff','#3aded0'];
+if(group){
+  $('main').classList.add('group');
+  document.title='咔嗒一起跳 · '+count+' 人联机';
+  $('.brand small').textContent=count+' 人联机';
+  $('#tip').textContent='正在等待 '+count+' 台模拟器…';
+  $('#demo').title='播放'+count+' 人联机演示';
+  $('#cut').setAttribute('aria-label','断线 2 秒');
+  $('#cut').textContent=count+' 号断线 2 秒';
+  $('#cut').title='只断开 '+count+' 号，全队等待 2 秒后自动重连';
+  $('#peers').hidden=false;
+  $('#conditions').title='房主进程的 CPU 占用以单核 100% 计。发送速率为所有客机的合计。';
+}
+const keys = [
+  {KeyA:1,KeyD:2,KeyW:4,Space:4},{ArrowLeft:1,ArrowRight:2,ArrowUp:4},
+  {KeyJ:1,KeyL:2,KeyI:4},{KeyF:1,KeyH:2,KeyT:4},
+  {KeyZ:1,KeyC:2,KeyX:4},{KeyV:1,KeyN:2,KeyB:4,Numpad4:1,Numpad6:2,Numpad8:4}
+].slice(0,count);
+const labels = [['A','D','W'],['←','→','↑'],['J','L','I'],['F','H','T'],['Z','C','X'],['V','N','B']];
+function weight(mask){
+  let n=0;
+  for(;mask;mask&=mask-1)n++;
+  return n;
+}
+const text = (el,value) => { if(el.textContent!==value) el.textContent=value };
+const attr = (el,name,value) => { if(el.getAttribute(name)!==String(value))el.setAttribute(name,value) };
+const views = ports.map((port,i)=>{
+  const root=$('#player').content.firstElementChild.cloneNode(true);
+  const find=sel=>root.querySelector(sel), name=(i+1)+' 号'+(i?'队友':'房主');
+  root.style.setProperty('--coat',colors[i]);
+  let peer;
+  if(group&&i){
+    peer=document.createElement('span');
+    peer.style.setProperty('--coat',colors[i]);
+    $('#peers').append(peer);
+  }
+  root.setAttribute('aria-label',name);
+  find('.badge').textContent=i+1;
+  find('.head b').textContent=name;
+  const canvas=find('canvas'), held=new Map();
+  canvas.setAttribute('aria-label',name+'模拟器画面');
+  const [left,right,jump]=labels[i];
+  find('.bindings').textContent=[left,jump,right].join('  ');
+  find('.bindings').title='向左、跳跃、向右的键盘按键';
+  const buttons=mountPad(find('.screen'),name,{1:left,2:right,4:i?jump:'W / 空格'},held,
+    (source,bit,cancel)=>change(i,source,bit,cancel));
+  $('.stage').append(root);
+  return {port,buttons,find,root,peer,detail:find('.detail'),source:find('.detail strong'),
+          note:find('.notice'),action:find('.action'),step:find('.detail code'),
+          ctx:canvas.getContext('2d',{alpha:false}),held,mask:0,
+          url:'http://127.0.0.1:'+port+'/api/v1/',sending:Promise.resolve(),state:null,failedUntil:0};
+});
+mountLayout($('.guide'),release);
+mountStages($('#levels'),command);
+$('#pause').onclick=()=>command(3);
+$('#demo').onclick=()=>command(views[0].state?.demo?4:86);
+$('#next').onclick=()=>command(85);
+$('#reset').onclick=()=>command(4);
+
+const profiles=[...document.querySelectorAll('[data-profile]')];
+const commands=document.querySelectorAll('nav button:not(#networkToggle), #levels button');
+const networkURL=views[0].url+'network';
+const explanation=$('#networkNote').textContent;
+let network=null, configuring=false, cutGeneration=null, readId=0, noticeUntil=0;
+// Invalidate all displayed steps on disconnect. Each independent feed clears its own bit.
+const ALL_SEATS=(1<<count)-1;
+let interrupted=false, pendingFrames=ALL_SEATS, restoredUntil=0, frameError='';
+const snapshots=()=>network?.mode==='snapshot';
+const offlinePeer=n=>n?.peers?.find(peer=>peer.status!=='online');
+const online=()=>cutGeneration===null&&network?.status==='online'&&!offlinePeer(network);
+const ready=()=>online()&&!pendingFrames&&views.every(v=>v.state?.synced&&!v.state.error&&v.failedUntil<=performance.now());
+$('#networkToggle').onclick=()=>{
+  const panel=$('#networkPanel');
+  panel.hidden=!panel.hidden;
+  $('#networkToggle').setAttribute('aria-expanded',String(!panel.hidden));
+};
+for(const btn of profiles)btn.onclick=()=>configure({profile:btn.dataset.profile});
+$('#cut').onclick=()=>configure({cut:true});
+
+function showPeers(n){
+  for(const [i,view] of views.entries()){
+    if(!i)continue;
+    const peer=n?.peers?.find(item=>item.seat===i);
+    const cut=cutGeneration!==null&&i===count-1;
+    const active=!cut&&peer?.status==='online';
+    const status=cut||peer?.status==='offline'?'断线':peer?.status==='recovering'?'重连中':
+      peer?.ack_seq>=0?'确认 '+peer.ack_seq+' 步':'等待确认';
+    const label=(i+1)+' 号　'+status;
+    text(view.peer,label);
+    view.peer.title=peer?label+' · 连接代次 '+peer.generation+' · 已重连 '+peer.reconnects+' 次':'等待连接';
+    view.peer.classList.toggle('offline',!active);
+    view.root.classList.toggle('offline',!active);
+  }
+}
+function networkPanel(){
+  const n=network, busy=configuring||!online();
+  for(const btn of profiles){
+    btn.disabled=busy;
+    attr(btn,'aria-pressed',btn.dataset.profile===n?.profile);
+  }
+  $('#cut').disabled=busy||!ready();
+  const warn=performance.now()<noticeUntil;
+  $('#networkNote').classList.toggle('warn',warn);
+  text($('#networkNote'),warn?'设置未送达，请稍后重试。':explanation);
+  text($('#parameters'),n?'单向 '+n.delay_ms+' ± '+n.jitter_ms+' ms　丢包率 '+n.loss_pct+'%':'正在读取网络状态…');
+  text($('#rate'),n?'　'+(snapshots()?'房主 ':'')+n.hz.toFixed(1)+' Hz':'');
+  const total=group&&n?.peers?1+n.peers.filter(p=>p.status==='online').length+'/'+count+' 在线':'本局累计';
+  text($('#totals'),n?total+'　丢包 '+n.dropped+(snapshots()?'　补发快照 ':'　重试 ')+n.retries+'　重连 '+n.reconnects:'');
+  if(group)showPeers(n);
+  $('#snapshotStats').hidden=!snapshots();
+  if(snapshots()){
+    const ack=n.ack_seq>=0?'已确认第 '+n.ack_seq+' 步':'等待确认';
+    text($('#snapshotStats'),group?'房主 CPU '+n.cpu_pct.toFixed(1)+'%　发送 '+n.tx_kib.toFixed(1)+' KiB/s　快照 '+n.snapshots:
+      ack+'　已发 '+n.snapshots+' 份快照　平滑 '+n.smooth+' 帧');
+  }
+}
+async function readNetwork(){
+  // A delayed poll must not overwrite the result of a more recent setting.
+  const id=++readId;
+  try{
+    const response=await fetch(networkURL,{cache:'no-store',signal:AbortSignal.timeout(1200)});
+    if(!response.ok)throw Error('network');
+    const value=await response.json();
+    if(id!==readId)return;
+    value.epoch=[value.generation,...(value.peers||[]).map(p=>p.generation)].join('/');
+    // The cut request is consumed by the next simulation step. An immediate
+    // GET can still report the old, online connection for a short interval.
+    if(value.status!=='online'||offlinePeer(value)||value.epoch!==cutGeneration)cutGeneration=null;
+    if(network&&(value.epoch!==network.epoch||value.mode!==network.mode)){
+      // A hidden tab can miss the entire offline interval.
+      interrupted=true;
+      pendingFrames=ALL_SEATS;
+      release();
+    }
+    network=value;
+  }catch{
+    if(id!==readId)return;
+    network=null;
+  }
+  networkPanel();
+  update();
+}
+async function configure(payload){
+  if(configuring||!online())return;
+  configuring=true;
+  ++readId;
+  if(payload.cut)cutGeneration=network.epoch;
+  noticeUntil=0;
+  networkPanel();
+  update();
+  try{
+    if(payload.cut)await Promise.all(views.map(v=>v.sending));
+    const response=await fetch(networkURL,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(1500)});
+    if(!response.ok)throw Error('network');
+  }catch{
+    cutGeneration=null;
+    noticeUntil=performance.now()+2500;
+  }finally{
+    await readNetwork();
+    configuring=false;
+    networkPanel();
+    update();
+  }
+}
+async function pollNetwork(){
+  if(!configuring&&!document.hidden)await readNetwork();
+  setTimeout(pollNetwork,300);
+}
+
+// Serialize edges per seat so a release can never overtake a key press.
+function post(view,path,payload){
+  view.sending=view.sending.then(async()=>{
+    if(payload.mask&&!ready())return;
+    const response=await fetch(view.url+path,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),keepalive:true,signal:AbortSignal.timeout(500)});
+    if(!response.ok)throw Error('input');
+    view.failedUntil=0;
+  }).catch(()=>{view.failedUntil=performance.now()+1200});
+  return view.sending;
+}
+function change(i,source,bit,cancel=false){
+  const view=views[i];
+  const cancelSeat=cancel&&(views[0].state?.mail||views[0].state?.mine);
+  if(cancelSeat)view.held.clear();
+  if(bit){
+    if(!ready()||views[0].state.phase!=='playing'||views[0].state.retry||views[0].state.demo)return;
+    view.held.set(source,bit);
+  }else view.held.delete(source);
+  let mask=0;
+  for(const value of view.held.values())mask|=value;
+  if(view.mask===mask)return;
+  view.mask=mask;
+  for(const btn of view.buttons)btn.classList.toggle('down',!!(mask&Number(btn.dataset.bit)));
+  post(view,'input',cancelSeat?{cancel:true}:{mask});
+}
+function release(){
+  views.forEach((view,i)=>{
+    view.held.clear();
+    change(i,null,0,true);
+  });
+}
+async function command(code){
+  if(!ready()||code===3&&views[0].state.demo)return;
+  release();
+  await Promise.all(views.map(v=>v.sending));
+  if(ready())await post(views[0],'control',{code});
+}
+setInterval(()=>{
+  for(const view of views)if(view.mask)post(view,'input',{mask:view.mask});
+},180);
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey)return;
+  const i=keys.findIndex(map=>map[e.code]);
+  const code={KeyP:3,Escape:3,KeyR:4,Enter:85,NumpadEnter:85}[e.code];
+  if(i<0&&(!code||code===85&&views[0].state?.phase!=='won'))return;
+  e.preventDefault();
+  if(e.repeat)return;
+  if(i>=0)change(i,e.code,keys[i][e.code]);
+  else command(code);
+});
+window.addEventListener('keyup',e=>keys.forEach((map,i)=>{if(map[e.code])change(i,e.code,0)}));
+window.addEventListener('blur',release);
+window.addEventListener('pagehide',release);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)release();
+  else if(!configuring)readNetwork();
+});
+
+function action(s,i){
+  if(s.mine)return mineStatus(s,i);
+  const p=s.players[i], bit=1<<i;
+  if(s.wet&bit)return '落水';
+  if(s.falling&bit)return '失足';
+  if(s.ready&bit)return '已到终点';
+  if(s.mail&&(s.mail.box||s.mail.swap===1||s.mail.launched&bit))return mailStatus(s,i);
+  if(p.support>=0)return '搭在 '+(p.support+1)+' 号肩上';
+  const rider=s.players.findIndex(player=>player.support===i);
+  if(rider>=0)return '托着 '+(rider+1)+' 号';
+  if(p.floor===0)return p.vy<0?'起跳':'下落';
+  if(s.mail)return mailStatus(s,i);
+  // On a six-seat start, some idle players already spawn on the left plate.
+  if(group&&p.floor===1&&!p.vx)return '待命';
+  if(s.plate&bit)return ['','','长板','左板','高台'][s.level];
+  if(s.far&bit)return '右板';
+  if(p.floor===5)return '过桥中';
+  return p.vx?'移动中':'待命';
+}
+function groupHint(s){
+  const left=weight(s.plate), right=weight(s.far);
+  if(s.ready)return '已到终点 '+weight(s.ready)+'/'+count+'。先到的人靠右站，给队友留出位置。';
+  if(s.level===1)return '按住 →，到岸边点 ↑。每个人都要自己跳，过沟后给队友让位。';
+  if(s.level===2){
+    if(s.unlocked)return '台阶已升起，最后一人先跳到矮阶，再向右跳上长板。';
+    if(left>=count-1)return '重量够了，松开方向键，等矮阶升起。';
+    return '在墙脚搭肩上墙，长板还差 '+(count-1-left)+' 人。先上去的往右靠。';
+  }
+  if(s.level===3){
+    if(right>=far)return '右板已满，守住右板等左岸的队友过桥，再一起去终点。';
+    if(left<near)return '左板还差 '+(near-left)+' 人。可以搭肩，塔底踩板就算整塔的重量。';
+    if(left===near)return '左板刚好够重。等队友补位后再过桥，守板的人先别跳。';
+    return '留 '+near+' 人守左板，右板还需 '+(far-right)+' 人。两岸都缺重就会断桥。';
+  }
+  if(s.unlocked){
+    if(s.upper===s.crew)return '上组全员已到对岸，下组可以离开右板了。一起走向终点。';
+    return '下组守住右板，等上组都过桥。上组已通过 '+weight(s.upper)+'/'+weight(s.crew)+'。';
+  }
+  if(left<near)return '在黄色标记上搭肩，再原地跳上高台。还差 '+(near-left)+' 人才会伸出下桥。';
+  if(right<far)return '高台上的队友别动，下组走过下桥，右板还差 '+(far-right)+' 人。';
+  return '两组都站稳，等风车启动后再走。';
+}
+function hint(s){
+  if(s.mine&&(!s.demo||s.retry||s.phase==='won'||mineSaved))return mineHint(s);
+  if(s.demo)return '演示中　'+s.demo;
+  if(s.phase==='paused')return (group?'全队已暂停。':'两边都暂停了。')+'按 P 继续游戏。';
+  if(s.phase==='won')return (s.mail?.returning?'包裹已送达！':s.mail?'邮件全部送达！':group?'全员到齐！':'两个人都到了！')+
+    '按 Enter '+(s.level===8?'回到第一关。':'进入「'+stages[s.level].name+'」。');
+  if(s.mail)return mailHint(s);
+  if(s.level===1&&s.retry)return '一起从起点出发。跑到岸边再跳，落地后松开方向键。';
+  if(s.retry||s.falling)return '有人失足了。守板的人要等队友走到对岸再松脚。';
+  if(group)return groupHint(s);
+  if(s.level===1)return '按住右下角的 →，到岸边点中间的 ↑。两个人都要亲自跳过两道沟。';
+  if(s.level===2)return s.unlocked?'最后一人先跳上矮阶，再向右跳上长板。':'一人到墙边站稳，队友跳上帽子，再向右跳到长板上。';
+  if(s.level===3){
+    if(s.far)return '右岸队友先别动，等另一人过桥。碰到队友就跳过去。';
+    if(s.plate)return '一人守住左板，另一人走到右板站稳。桥上还有人时，守板的人别跳！';
+    return '一起踩左板，一人先过桥。也可以让 2 号起跳后轻点 →，搭上 1 号的肩。';
+  }
+  if(s.upper)return '高台队友已到对岸，一起去风车下的终点。';
+  if(s.unlocked)return '守住右板，让高台的队友先走过上桥。';
+  return s.bridge?'高台上的人别动，另一人过下桥，踩住右板。':'在黄色标记上搭肩。站到队友头上后，原地再跳一次，登上高台。';
+}
+function meter(s){
+  if(s.mine){
+    const m=s.mine;
+    return mineSection(m)+'　矿灯 '+mineLights(s)+'/'+mineSections.length+'　'+
+      (m.step?m.beat+'/'+m.total+' 拍　':'')+mineCue(s);
+  }
+  if(s.mail){
+    const m=s.mail;
+    if(m.box){
+      const b=m.box;
+      return '包裹 ← A　过杆 '+(b.leg+b.gate)+'/'+b.legs+'　'+(b.mode===4?'已送达':b.mode===3?'重新搭肩':
+        (b.base+1)+' 号托 '+(b.top+1)+' 号');
+    }
+    if(m.swap===1)return '第 '+m.round+' 次换位　已就位 '+swappedCount(s)+'/'+s.count;
+    const phase=s.level===6?'开关 '+weight(m.seals)+'/3　已投 ':s.level===7?exchangePreview(m)+'　已投 ':s.level===8?'去信 → ':'已投 ';
+    return phase+m.pos.filter(p=>p===7).length+'/'+m.end.filter(Boolean).length+
+      '　飞行 '+m.flight.filter(Boolean).length+'　张网 '+m.net.filter(t=>t===m.net_ticks).length+'/'+s.count;
+  }
+  const left=weight(s.plate),right=weight(s.far);
+  if(s.phase==='won')return '全员到达！';
+  if((s.falling||s.retry)&&(!group||s.level<3))return s.retry?'落水重试':'断桥失足';
+  if(s.level===1)return '窄沟 '+weight(s.crossed)+'/'+count+'　风铃 '+weight(s.bells)+'/'+count;
+  if(group){
+    if(s.level===2)return '长板 '+left+'/'+(count-1)+(s.unlocked?'　矮阶已升起':'　等待接应');
+    const bridge=s.level===3?(s.bridge?'桥已接通':'桥已收起'):s.deck?'上桥接通':s.bridge?'下桥接通':'等待开桥';
+    const status=s.retry?'落水重试':s.falling?'断桥失足':bridge;
+    return (s.level===3?'左板 ':'高台 ')+left+'/'+near+'　右板 '+right+'/'+far+'　'+status;
+  }
+  if(s.level===2)return '长板 '+left+' 人　'+(s.unlocked?'矮阶已升起':'等待接应');
+  if(s.level===3)return '左板 '+left+' 人　右板 '+right+' 人　'+(s.bridge?'桥已接通':'桥已收起');
+  return '高台 '+left+' 人　右板 '+right+' 人　'+(s.deck?'上桥接通':s.bridge?'下桥接通':'等待开桥');
+}
+function update(){
+  const s=views[0].state, link=$('#link'), synced=ready();
+  const problem=views.find(v=>v.state?.error);
+  const blocked=!synced||!!s.demo||!!s.retry||s.phase!=='playing';
+  for(const view of views)for(const button of view.buttons)if(button.disabled!==blocked)button.disabled=blocked;
+  for(const button of commands){
+    const disabled=!synced||button.id==='pause'&&(!!s.demo||!!s.retry);
+    if(button.disabled!==disabled)button.disabled=disabled;
+  }
+  if(!synced){
+    const peer=offlinePeer(network);
+    const offline=cutGeneration!==null||network?.status==='offline'||peer?.status==='offline';
+    const recovering=network?.status==='recovering'||peer?.status==='recovering';
+    const seat=peer?peer.seat+1:count;
+    if(!online())pendingFrames=ALL_SEATS;
+    if(offline||recovering||s&&!network)interrupted=true;
+    const lost=frameError||views.some(v=>v.failedUntil>performance.now())||s&&!network;
+    const label=offline?(group?seat+' 号断线':'模拟断线'):recovering?'重连中':problem?'同步异常':
+      lost?frameError||'连接中断':interrupted?'重连中':s?'校验中':'连接中';
+    attr(link,'data-status',offline||lost||problem?'error':'wait');
+    text(link.querySelector('span'),label);
+    const devices=group?count+' 台模拟器':'两台模拟器';
+    const message=group?seat+' 号断线，全队暂停。2 秒后自动重连。':'已暂停输入，断线 2 秒后自动重连。';
+    text($('#tip'),offline?message:problem?problem.state.error:
+      lost?'已暂停输入，正在等待'+devices+'恢复连接。':
+      interrupted?'输入已暂停，正在校验'+devices+'的状态。':'正在等待'+devices+'同步…');
+    release();
+    return;
+  }
+  if(interrupted){
+    interrupted=false;
+    restoredUntil=performance.now()+2500;
+  }
+  attr(link,'data-status','ok');
+  text(link.querySelector('span'),snapshots()?'已连接':'已同步');
+  if(snapshots()){
+    for(let i=1;i<count;i++){
+      const gap=Math.abs(s.seq-views[i].state.seq);
+      text(views[i].source,(group?'快照 · ':'客机快照 · ')+(gap?'相差 '+gap+' 步':'同一步'));
+    }
+  }
+  const demo=!!s.demo;
+  if(blocked)release();
+  attr($('#demo'),'aria-pressed',demo);
+  text($('#demo span'),demo?'结束演示':'联机演示');
+  attr($('#demo path'),'d',demo?'M5 5h14v14H5z':'M6 4v16l13-8z');
+  const stage=currentStage(s);
+  text($('#reset span'),s.mine?'整关重开':'重开');
+  attr($('#reset'),'title',s.mine?'R 从第 1 段重开，重置本关矿灯':'重开本关');
+  attr($('#demo'),'title',s.mine?'演示 3-3 压错边、自动重试和连续换手':
+    s.mail?'演示 '+stage.label+'「'+stage.name+'」':'演示 1-3 的搭肩、承重和断桥');
+  text($('h2'),(s.mine?'疯狂矿山 · ':s.mail?'云端邮局 · ':'')+stage.name);
+  text($('#meter'),meter(s));
+  $('#meter').classList.toggle('fail',!!(s.retry||s.falling));
+  const resumed=s.mine?'已重连，重新按键。'+mineHint(s):
+    s.mail?'已重连，进度已保留。'+mailHint(s):'已重连，按键已清空。请重新按下操作键。';
+  text($('#tip'),performance.now()<restoredUntil&&!blocked?resumed:hint(s));
+  const paused=s.phase==='paused', won=s.phase==='won';
+  $('#pause').hidden=won;
+  text($('#pause span'),paused?'继续':'暂停');
+  attr($('#pause path'),'d',paused?'M7 5v14l11-7z':'M8 5v14m8-14v14');
+  $('#next').hidden=!won;
+  text($('#next span'),s.level===8||s.mine?'回到草原':s.level===4?'前往邮局':'下一关');
+  [...$('#levels').children].forEach((btn,i)=>{
+    attr(btn,'aria-pressed',s.level===stages[i].id);
+    btn.classList.toggle('done',!!(s.cleared&(1<<(stages[i].id-1))));
+  });
+}
+async function frame(i,seq){
+  const url=views[i].url+'frame'+(seq===undefined?'':'?seq='+seq);
+  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(1200)});
+  if(!response.ok)throw Error('frame');
+  const state=JSON.parse(response.headers.get('X-Mosaico-State'));
+  if(state?.seat!==i)throw Error('seat');
+  return {state,response};
+}
+function show(view,i,s,image){
+  if(i===0&&(mineChanged(s,view.state)||mailChanged(s,view.state)))release();
+  if(s.level!==view.state?.level){
+    labelPad(view.buttons,!!s.mine);
+    view.find('.bindings').title=s.mine?'向左低头、跳跃、向右低头':'向左、跳跃、向右的键盘按键';
+  }
+  const note=view.note;
+  view.ctx.drawImage(image,0,0);
+  image.close();
+  if(view.state?.pid!==s.pid||view.detail.classList.contains('snapshot')!==snapshots()){
+    const endpoint='端口 '+view.port+' · PID '+s.pid;
+    view.detail.classList.toggle('snapshot',snapshots());
+    view.source.hidden=!snapshots();
+    text(view.source,i?'客机快照':'房主主导');
+    text(view.find('.detail span'),endpoint);
+    view.detail.title=endpoint+'。'+(snapshots()?'各屏独立刷新，步差按与房主最近显示的状态计算，仅核对同一步的校验值。':
+      '两台模拟器各自绘制这一帧，步号和校验值应相同。');
+  }
+  view.state=s;
+  text(view.step,'第 '+s.seq+' 步 · '+s.state_hash);
+  text(view.action,action(s,i));
+  const message=s.error?'同步异常':s.phase==='paused'?'已暂停':s.phase==='won'?'一起过关！':s.retry&&!s.mine?'落水了，全队重来':'';
+  note.hidden=!message;
+  note.classList.toggle('briefly',!!s.retry||s.phase==='won');
+  text(note,message);
+}
+function conflict(a,b){
+  return a.pid===b.pid||(a.seq===b.seq&&(a.state_hash!==b.state_hash||a.cleared!==b.cleared));
+}
+async function latest(i,generation){
+  // Render the native image immediately. The guest already interpolates between
+  // snapshots in C. Neither request waits for the other HTTP endpoint.
+  const {state,response}=await frame(i);
+  const image=await createImageBitmap(await response.blob());
+  if(!online()||!snapshots()||generation!==network.epoch){
+    image.close();
+    return;
+  }
+  const mismatch=views.some((view,j)=>j!==i&&!(pendingFrames&(1<<j))&&conflict(state,view.state));
+  if(!state.synced||mismatch){
+    image.close();
+    throw Error(state.synced?'mismatch':'offline');
+  }
+  show(views[i],i,state,image);
+  pendingFrames&=~(1<<i);
+}
+async function lockstep(generation){
+  // The guest confirms each step before the owner publishes it. Fetch the
+  // very same step from its own framebuffer, even across a bridge break.
+  const first=await frame(0);
+  const guests=await Promise.all(views.slice(1).map((_,i)=>frame(i+1,first.state.seq)));
+  if(guests.some(f=>first.state.seq!==f.state.seq||conflict(first.state,f.state)))throw Error('mismatch');
+  const frames=[first,...guests];
+  const images=await Promise.all(frames.map(async f=>createImageBitmap(await f.response.blob())));
+  if(online()&&!snapshots()&&generation===network.epoch){
+    views.forEach((v,i)=>show(v,i,frames[i].state,images[i]));
+    pendingFrames=0;
+  }else images.forEach(image=>image.close());
+}
+let updateQueued=false;
+async function refresh(i){
+  const start=performance.now();
+  const independent=snapshots();
+  let delay=independent?(group?20:16):32;
+  if(document.hidden||(!independent&&i!==0))delay=180;
+  else if(!online())delay=80;
+  else{
+    const generation=network.epoch;
+    try{
+      if(independent)await latest(i,generation);
+      else await lockstep(generation);
+      if(!pendingFrames)frameError='';
+    }catch(error){
+      if(online()&&generation===network.epoch){
+        interrupted=true;
+        pendingFrames|=independent?1<<i:ALL_SEATS;
+        frameError=error.message==='mismatch'?'同步异常':'连接中断';
+      }
+      delay=120;
+    }
+    // Individual frames and action labels appear immediately. Batch only the
+    // shared controls and room information when six responses arrive at once.
+    if(!group||frameError)update();
+    else if(!updateQueued){
+      updateQueued=true;
+      requestAnimationFrame(()=>{updateQueued=false;update()});
+    }
+  }
+  setTimeout(refresh,Math.max(0,delay-(performance.now()-start)),i);
+}
+pollNetwork().then(()=>views.forEach((_,i)=>refresh(i)));
+</script>
+</body>
+</html>

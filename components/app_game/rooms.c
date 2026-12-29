@@ -9,7 +9,7 @@ int sj_boundary(const sj_game_t *g, const sj_player_t *p)
         if (p->y>UNIT(SJ_TOP)) return SJ_LIP;
         if (g->lift!=SJ_LIFT) return SJ_PLATE_R;
     }
-    if (g->level>=SJ_RELAY && g->lift!=SJ_LIFT) {
+    if ((g->level==SJ_RELAY || g->level==SJ_MILL) && g->lift!=SJ_LIFT) {
         /* Only the visible gates block motion. Riverbanks end underfoot. */
         if (g->level==SJ_MILL && p->y<=UNIT(SJ_HIGH+SJ_HAT) && p->x/SJ_SUB<=SJ_WEST)
             return SJ_WEST;

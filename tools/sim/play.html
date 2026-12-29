@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle,#e4dcbf 1.3px,transparent 1.5px) 0 0/21px 21px,#f6f0db;color:var(--ink);font:15px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;user-select:none}
 main{width:min(922px,96vw);padding:20px 0 25px}
-header,.brand,nav,.row,.stage,.controls,.switch,.meter,.step{display:flex;align-items:center}
+header,.brand,nav,.row,.stage,.switch,.meter,.step{display:flex;align-items:center}
 header,.row{justify-content:space-between}
 header{margin-bottom:18px;gap:8px}
 .brand{gap:10px}
@@ -21,10 +21,10 @@ button{font:inherit;font-weight:bold;color:var(--ink);background:var(--paper);bo
 button:hover{background:#fff0b6}
 button:focus-visible,canvas:focus-visible{outline:3px solid #167cb5;outline-offset:4px}
 button:active,.down{box-shadow:none;transform:translateY(3px);background:var(--gold)}
-nav,.switch,.controls{gap:10px}
+nav,.switch{gap:10px}
 nav button{display:flex;align-items:center;gap:7px;font-size:14px}
 svg{vertical-align:middle}
-nav svg,.meter svg,.step svg,.controls svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5}
+nav svg,.meter svg,.step svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5}
 kbd{font:700 13px/1.4 system-ui;border:1px solid #c0bba6;border-bottom-width:2px;padding:0 5px;border-radius:5px;background:#fffdf6}
 .stage{align-items:stretch;gap:20px}
 .game{width:min(56%,508px);flex-shrink:0;display:flex;flex-direction:column;gap:14px}
@@ -34,14 +34,11 @@ canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer;touch-action:manip
 .notice{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#1a2a42a3;font-weight:bold;color:white;font-size:21px;gap:12px}
 .notice[hidden],button[hidden]{display:none}
 .notice button{background:var(--gold);font-size:16px}
-.controls{margin-top:auto;padding:0 3px}
-.controls button{flex:1;height:49px;display:flex;align-items:center;justify-content:center;gap:10px}
-.controls button:last-child{flex:1.35;background:var(--gold)}
-.controls button:last-child.down{background:#f9b540}
+.game .pad-layout{justify-content:center;margin-top:auto}
 aside{flex:1;display:flex;flex-direction:column;padding:23px 25px;min-width:0;background:var(--paper);border:3px solid var(--ink);border-radius:24px;box-shadow:0 5px var(--ink)}
 .world{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:bold;color:var(--muted)}
 .world strong{color:var(--ink);font-size:16px;letter-spacing:1px}
-#levels{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:9px 0 2px}
+#levels{display:grid;grid-template-columns:repeat(5,1fr);gap:9px 8px;margin:9px 0 2px}
 #levels button{position:relative;padding:4px 0;border-radius:10px;font:850 16px/1.45 system-ui}
 #levels button.done{background:#c5f2dc}
 #levels button[aria-pressed=true],#next{background:var(--gold)}
@@ -80,12 +77,11 @@ h2{font-size:clamp(23px,2.4vw,28px);font-weight:900;line-height:1.35;letter-spac
 footer{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
 footer b{color:var(--ink)}
 @media(max-width:920px){main{width:min(96vw,840px)}.stage{gap:13px}.game{width:55%}aside{padding:16px}.row{margin:14px 0 8px}.hint{padding:10px;min-height:108px}.step{padding:8px;gap:4px;font-size:13px}#seats{gap:1px;margin-bottom:10px}}
-@media(max-width:760px){main{width:min(95vw,506px);padding-top:9px}.stage{flex-direction:column;gap:19px}.game{width:100%}header{margin-bottom:12px}.brand{gap:4px}.brand small,nav kbd{display:none}h1{font-size:21px}nav{gap:6px}nav button{padding:5px 9px;gap:4px}.brand svg{width:34px}.shell{padding:7px}aside{padding:15px}.controls button{font-size:14px;gap:5px;padding:3px}.chapter{margin:10px 0 8px}h2{font-size:22px}footer{display:grid;gap:3px}.row{margin:13px 0 7px}#seats{gap:6px}.hint{min-height:84px}}
+@media(max-width:760px){main{width:min(95vw,506px);padding-top:9px}.stage{flex-direction:column;gap:19px}.game{width:100%}header{margin-bottom:12px}.brand{gap:4px}.brand small,nav kbd{display:none}h1{font-size:21px}nav{gap:6px}nav button{padding:5px 9px;gap:4px}.brand svg{width:34px}.shell{padding:7px}aside{padding:15px}.chapter{margin:10px 0 8px}h2{font-size:22px}footer{display:grid;gap:3px}.row{margin:13px 0 7px}#seats{gap:6px}.hint{min-height:84px}}
 @media(max-height:710px) and (min-width:880px){main{padding:7px 0 8px;width:850px}.game{width:460px}header{margin-bottom:10px}aside{padding:14px 21px}.row{margin:14px 0 7px}.hint{min-height:98px}footer{margin-top:13px}}
 @media(max-height:625px) and (min-width:761px){
  main{width:min(96vw,810px);padding:5px 0 8px}
  .game{width:clamp(335px,100vh - 144px,440px);gap:10px}
- .controls button{height:40px;gap:6px;padding:2px 5px}
  .brand svg{height:37px;width:41px}
  h1{font-size:23px}header{margin:0 0 10px}
  aside{padding:12px 17px}
@@ -99,7 +95,7 @@ footer b{color:var(--ink)}
  footer{margin-top:11px}
 }
 @media(max-width:855px){.step svg{display:none}.step{padding:7px 9px}.step b{font-size:14px}}
-@media(max-width:400px){.step{padding:6px}.world{font-size:12px}.brand svg{display:none}#levels .done::after{right:3px}.chapter h2{font-size:20px}.controls kbd{font-size:11px}}
+@media(max-width:400px){.step{padding:6px}.world{font-size:12px}.brand svg{display:none}#levels .done::after{right:3px}.chapter h2{font-size:20px}}
 @media(max-height:595px) and (min-width:761px){
  .world strong{font-size:15px}.row{margin:9px 0 5px}.hint b{font-size:15px}.hint p{font-size:13px}
  main{padding:4px 0 6px}footer{margin-top:11px}.game{width:clamp(335px,100vh - 149px,440px)}
@@ -112,6 +108,316 @@ footer b{color:var(--ink)}
 </style>
 </head>
 <body>
+<!-- touch-pad:start -->
+<!-- The native Host serves one HTML file. duo_http.py reuses this whole block. -->
+<style>
+#levels .mine{grid-column:5;grid-row:1/span 2;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;background:#e9e0fa}
+#levels button.mine svg{width:25px;height:21px;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#levels button.mine:hover{background:#ffe293}
+.pad-layout,.pad-layout button,.pad-layout div{display:flex;align-items:center}
+.pad-layout{gap:12px;font-size:14px;font-weight:800;white-space:nowrap}
+.pad-layout div{gap:3px;padding:3px;border-radius:13px;background:#e9e5d4}
+.pad-layout button{gap:6px;padding:5px 11px;min-height:34px;justify-content:center;
+  font-size:14px;border-radius:10px;box-shadow:none;background:transparent;border:2px solid transparent}
+.pad-layout button:hover{background:#fff9e6}
+.pad-layout button[aria-pressed=true]{background:var(--gold);border-color:var(--ink)}
+.pad-layout svg{width:23px;height:16px;fill:currentColor;stroke:none}
+.controls{position:absolute;inset:0;pointer-events:none;touch-action:none;-webkit-touch-callout:none}
+.controls::before{content:"";position:absolute;inset:76% 0 0;pointer-events:auto}
+.controls button{
+  position:absolute;top:89.5%;left:13%;width:19%;aspect-ratio:1;pointer-events:auto;
+  padding:0;display:grid;place-items:center;border-radius:50%;background:none;box-shadow:none;
+  border:none;transform:translate(-50%,-50%);-webkit-tap-highlight-color:transparent;
+  touch-action:none;--pressed:var(--gold)
+}
+.controls [data-bit="2"]{left:87%}
+.controls [data-bit="4"]{left:50%;width:20.5%;--pressed:var(--coat,#56bcff)}
+[data-pad="triangle"] .controls [data-bit="4"]{top:87%} /* 12 px above the directions at 480 × 480. */
+/* The small signs move on press. The larger, circular touch targets stay fixed. */
+.controls .sign{
+  width:67%;aspect-ratio:1.32;display:grid;place-items:center;
+  pointer-events:none;border-radius:17% / 22%;background:#76461b38;
+  transition:transform 70ms ease-out,background-color 70ms ease-out
+}
+.controls svg{width:55%;height:auto;fill:none;stroke:#fff5c9;opacity:.96;
+  stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.controls button.down .sign{transform:translateY(5%);background:var(--pressed);
+  box-shadow:inset 0 0 0 2px var(--ink)}
+.controls button.down svg{stroke:var(--ink);opacity:1}
+.controls button:disabled{opacity:.42;cursor:default}
+.controls button:focus-visible{outline:none}
+.controls button:focus-visible .sign{outline:3px solid var(--paper);outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.controls .sign{transition:none}}
+</style>
+<template id="pad-picker">
+  <div class="pad-layout" role="group" aria-label="按键布局">
+    <span>按键布局</span>
+    <div>
+      <button data-layout="triangle" aria-pressed="true"><svg viewBox="0 0 26 16" aria-hidden="true"><circle cx="4" cy="10" r="3"/><circle cx="13" cy="6.5" r="4"/><circle cx="22" cy="10" r="3"/></svg>浅三角</button>
+      <button data-layout="row" aria-pressed="false"><svg viewBox="0 0 26 16" aria-hidden="true"><circle cx="4" cy="8" r="3"/><circle cx="13" cy="8" r="4"/><circle cx="22" cy="8" r="3"/></svg>水平</button>
+    </div>
+  </div>
+</template>
+<template id="touch-pad">
+  <div class="controls" role="group" aria-label="画面按键">
+    <button data-bit="1" aria-label="向左"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M28 16H4l10-10M4 16l10 10"/></svg></span></button>
+    <button data-bit="4" aria-label="跳跃"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27V4L6 14M16 4l10 10"/></svg></span></button>
+    <button data-bit="2" aria-label="向右"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h24L18 6M28 16L18 26"/></svg></span></button>
+  </div>
+</template>
+<script>
+'use strict';
+function mountLayout(parent, clearInputs){
+  const choice=document.getElementById('pad-picker').content.firstElementChild.cloneNode(true);
+  const buttons=choice.querySelectorAll('button');
+  const key='snap_jump.padLayout';
+  function display(layout){
+    document.documentElement.dataset.pad=layout;
+    for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.layout===layout));
+  }
+  let saved;
+  try{saved=localStorage.getItem(key)}catch{}
+  display(saved==='row'?'row':'triangle');
+  for(const btn of buttons)btn.onclick=()=>{
+    const layout=btn.dataset.layout;
+    if(layout===document.documentElement.dataset.pad)return;
+    clearInputs();
+    display(layout);
+    try{localStorage.setItem(key,layout)}catch{}
+  };
+  parent.append(choice);
+}
+function labelPad(buttons,mine){
+  for(const btn of buttons){
+    const bit=Number(btn.dataset.bit);
+    const label=bit===4?'跳跃':(bit===1?'向左':'向右')+(mine?'低头，帮同侧邻车助跳':'');
+    btn.setAttribute('aria-label',btn.dataset.owner+label);
+    btn.title=label+' · '+btn.dataset.key;
+  }
+}
+function mountPad(screen, name, hints, held, change){
+  const pad=document.getElementById('touch-pad').content.firstElementChild.cloneNode(true);
+  const buttons=[...pad.querySelectorAll('button')];
+  for(const btn of buttons){
+    const bit=Number(btn.dataset.bit);
+    btn.dataset.owner=name;
+    btn.dataset.key=hints[bit];
+    btn.onpointerdown=e=>{
+      if(e.button!==0||btn.disabled)return;
+      e.preventDefault();
+      // One direction per pad. Capture the initial hit until this contact ends.
+      for(const [source,value] of held){
+        if(typeof source==='number' && (value & (bit===4 ? 4 : 3)))return;
+      }
+      btn.setPointerCapture(e.pointerId);
+      change(e.pointerId,bit);
+    };
+    btn.onlostpointercapture=btn.onpointerup=btn.onpointercancel=e=>{
+      if(held.has(e.pointerId))change(e.pointerId,0,e.type!=='pointerup');
+    };
+    btn.oncontextmenu=e=>e.preventDefault();
+    btn.onclick=e=>{
+      if(e.detail!==0||btn.disabled)return;
+      change(btn,bit);
+      setTimeout(()=>change(btn,0),100);
+    };
+  }
+  labelPad(buttons,false);
+  screen.insertBefore(pad,screen.querySelector('.notice'));
+  return buttons;
+}
+// Level numbers are part of the native snapshot. Commands 85 and 86 are
+// already reserved for advancing and playing a demo.
+const stages=[
+  {id:1,code:81,label:'1-1',name:'等我一下'},
+  {id:2,code:82,label:'1-2',name:'最后一个怎么办？'},
+  {id:3,code:83,label:'1-3',name:'先别松脚'},
+  {id:4,code:84,label:'1-4',name:'风车开门'},
+  {id:5,code:87,label:'2-1',name:'第一封信'},
+  {id:6,code:88,label:'2-2',name:'请到下一站'},
+  {id:7,code:89,label:'2-3',name:'加急邮件'},
+  {id:8,code:90,label:'2-4',name:'邮局大忙日'},
+  {id:11,code:93,label:'3-3',name:'别一起跳',mine:true}
+];
+function currentStage(s){return stages.find(stage=>stage.id===s.level)}
+function mountStages(container,start){
+  for(const stage of stages){
+    const el=document.createElement('button');
+    el.textContent=stage.label;
+    if(stage.mine){
+      el.className='mine';
+      el.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 26 22" aria-hidden="true">'+
+        '<path fill="#a48af7" d="M4 10l4-6 4 3 4-6 6 9z"/>'+
+        '<path fill="#ffb257" d="M2 9h22l-3 8H5z"/>'+
+        '<circle cx="8" cy="19" r="2" fill="#fdf0c7"/><circle cx="18" cy="19" r="2" fill="#fdf0c7"/></svg>');
+    }
+    el.title=stage.label+' '+stage.name+(stage.mine?' · 疯狂矿山，从第 1 段开始':' · 从头开始');
+    el.setAttribute('aria-label',stage.label+' '+stage.name);
+    el.onclick=()=>start(stage.code);
+    container.append(el);
+  }
+}
+const mineSections=['先别帮忙','夹在中间','最后一个'];
+function mineSection(m){return '第 '+m.section+' 段 · '+mineSections[m.section-1]}
+function mineLights(s){return s.phase==='won'?mineSections.length:s.mine.section-1}
+// Only advancing to a new section earns a lamp. Restarting that same
+// section also resets its step counter, but must not show a second save.
+let mineSaved=false;
+function mineChanged(s,old){
+  const m=s.mine, prev=old?.mine;
+  const changed=m&&(!prev||m.section!==prev.section||m.step<prev.step);
+  if(!m||!m.step||m.step>84)mineSaved=false;
+  else if(changed)mineSaved=m.section===prev?.section+1;
+  return changed;
+}
+// The mine's seat order is reversed on screen. Read recommendations from
+// the Host so these labels also follow the guest's own displayed snapshot.
+function mineStatus(s,i){
+  const m=s.mine,bit=1<<i;
+  if(m.blame&bit)return '压错边';
+  if(m.beam&bit)return '撞低梁';
+  if(m.rock&bit)return '撞石头';
+  if(m.roof&bit)return '撞矮棚';
+  if(s.ready&bit)return '已通过';
+  if(s.retry)return '等重试';
+  if(!m.step)return '待发车';
+  if(m.air[i])return m.source[i]?'借力跳':'小跳中';
+  const action=m.action[i];
+  if(!action)return m.lean[i]?'松手':'待命';
+  if(action<=2){
+    const arrow=action===1?'←':'→', target=i+(action===1?1:-1);
+    if(m.lean[i]&&m.lean[i]!==action)return '换向'+arrow;
+    if(m.lean[i]===action&&m.press[i]===6)return arrow+'按住';
+    return arrow+(m.action[target]===4?'帮'+(target+1):'低头');
+  }
+  const jump=action===4?'高跳':'小跳';
+  return m.due<8?'等换手':(m.due>30?'待':'↑')+jump;
+}
+function mineCrash(m){
+  const reasons=[];
+  for(const [mask,why] of [[m.blame,'压错边'],[m.beam,'撞梁'],[m.rock,'撞石'],[m.roof,'撞棚']]){
+    if(!mask)continue;
+    const seats=m.action.map((_,i)=>mask&(1<<i)?i+1:0).filter(Boolean);
+    reasons.push(seats.join('、')+' 号'+why);
+  }
+  return reasons.join('，')||'矿车撞上障碍';
+}
+function mineHint(s){
+  const m=s.mine;
+  if(s.phase==='paused')return '按 P 继续，重新按住方向键。';
+  if(s.phase==='won')return '三盏矿灯全亮！按 R 重玩整关，按 Enter 回到草原。';
+  if(s.retry)return mineCrash(m)+(s.demo?'。演示将自动重试本段。':'。回本段起点后，按键再发车。');
+  if(!m.step)return m.section>1?'已回到第 '+m.section+' 段。按方向或跳键发车，R 从第 1 段重开。':
+    '按方向键或跳键发车。按住 ← / → 低头，帮同侧邻车跳高。';
+  if(mineSaved)return '第 '+(m.section-1)+' 段通过，矿灯已亮！第 '+m.section+' 段自动发车。';
+  const moves=m.action.map((a,i)=>a?(i+1)+['','←压','→压','小跳','高跳'][a]:'').filter(Boolean);
+  return moves.reverse().join('　')||'等车尾通过';
+}
+function mineCue(s){
+  const m=s.mine;
+  if(s.phase==='won')return '全员通过';
+  if(s.phase==='paused')return '已暂停';
+  if(s.retry)return '重试本段';
+  if(!m.step)return '等发车';
+  if(!m.action.some(Boolean))return '等车尾';
+  if(m.due>30)return m.beat===1?'先低头':'换手';
+  return m.due>=8&&m.action.some(a=>a>=3)?'点跳':'保持低头';
+}
+const pads=' ABCDEF';
+function mailChanged(s,old){
+  return (s.mail?.returning&&!old?.mail?.returning)||
+    (s.mail?.round>0&&s.mail.round!==old?.mail?.round);
+}
+function swappedCount(s){
+  return s.mail.pad.filter((p,i)=>p===s.mail.targets[i]).length;
+}
+function exchangePreview(m){
+  const stops=m.stops.filter(p=>p>0&&p<7).sort().map(p=>pads[p]);
+  if(!stops.length)return '换位完成';
+  return (stops.length===1?'到 '+stops[0]:stops.join('、')+' 收齐')+' 换位';
+}
+function boxHint(s){
+  const b=s.mail.box, top=b.top+1, base=b.base+1;
+  const stack=top+' 号跳上 '+base+' 号的肩';
+  if(b.mode===4)return '大包裹送达 A！';
+  if(b.mode===3)return '掉包了！'+base+' 号回到包裹旁，'+top+' 号重新跳上肩。'+(b.gate?'':'从杆右侧再试。');
+  if(!b.mode)return (b.leg?'换肩！':'到 F 取件。')+stack+'，在包裹旁把它托起来。';
+  if(b.mode===2)return base+' 号跑到 '+top+' 号脚下接住，别跳！';
+  if(!b.gate){
+    if(b.x-b.bar>120)return base+' 号驮着 '+top+' 号向左靠近横杆，留一块邮垫的距离。';
+    if(b.x-b.bar<24)return base+' 号先往右退，给 '+top+' 号留出起跳距离。';
+    return top+' 号向左跳过杆，'+base+' 号同时向左跑去接，别跟着跳！';
+  }
+  if(b.next_base<0)return base+' 号驮稳搭档，向左送到 A。';
+  const next=b.next_base+1;
+  return (b.next_top===b.top?next+' 号在左边等':(b.next_top+1)+' 号先站到 '+next+' 号肩上')+
+    '，'+base+' 号靠近 '+next+' 号交包。';
+}
+function mailStatus(s,i){
+  const m=s.mail;
+  if(m.box){
+    const b=m.box;
+    if(b.mode===4)return '已送达';
+    if(i===b.top)return b.mode===2?'越杆中':b.mode===1?'抱紧包裹':'跳上肩';
+    if(i===b.base)return b.mode===2?'去接人':b.mode===1?'稳住底座':'托住搭档';
+    return (i===b.next_top||i===b.next_base)?'准备接包':'接应';
+  }
+  if(m.swap===1){
+    const pad=m.targets[i];
+    return m.pad[i]===pad?pads[pad]+' 已就位':'去 '+pads[pad]+' 垫';
+  }
+  if(m.launched&(1<<i))return '弹射中';
+  if(m.spring&&m.owners[m.spring-1]===i&&m.net[i])return m.net[i]===m.net_ticks?'蓄满了':'蓄力中';
+  if(m.net[i]===m.net_ticks)return '已张网';
+  if(m.net[i])return '张网中';
+  if(m.pad[i])return pads[m.pad[i]]+' 垫';
+  return '补位中';
+}
+function mailHint(s){
+  const m=s.mail;
+  if(m.box)return boxHint(s);
+  if(s.unlocked)return '邮戳已盖齐，每人选一个方格站稳。';
+  if(m.launched)return m.spring?'空中松开方向，瞄准高处开关。':'开关亮了！落回邮垫，再一起张网传信。';
+  if(m.spring){
+    const a=m.owners[m.spring-1], b=m.owners[m.spring], base=a+1, top=b+1;
+    if(m.pad[a]!==m.spring)return base+' 号先到 '+pads[m.spring]+' 垫站稳，准备弹起 '+top+' 号。';
+    if(s.players[b].support!==a)return base+' 号站定按住跳蓄力，'+top+' 号按方向和跳，落在 '+base+' 号头上。';
+    return m.net[a]===m.net_ticks?base+' 号现在松手！'+top+' 号松开方向，飞向开关。':
+      base+' 号站稳按住跳，蓄满后松手弹起 '+top+' 号。';
+  }
+  if(m.swap===1){
+    const left=m.targets.map((p,i)=>m.pad[i]===p?'':(i+1)+'→'+pads[p]).filter(Boolean);
+    const side=m.round===2?'右':'左';
+    return left.join('、')+'。'+side+'边先跳，另一人从下面走。';
+  }
+  if(s.level===5&&!m.armed&&m.pos.every((p,i)=>p===m.start[i])&&!m.flight.some(Boolean)){
+    const groups=m.end.map((end,i)=>end?pads.slice(m.start[i],end+1).split('').join('→'):'').filter(Boolean);
+    return groups.join('、')+'。各组按住跳键张网，箭头变绿后由上家松手。';
+  }
+  if(m.flight.every(Boolean)&&m.pos.every((p,i)=>p!==m.end[i]))return '三封信同时飞向 B、D、F。接手的人先别松开跳键。';
+  // A runner who covers two pads must finish the earlier handoff before leaving.
+  const waiting=m.pos.map((_,i)=>i).filter(i=>m.pos[i]>0&&m.pos[i]<=6&&!m.flight[i]&&m.pos[i]!==m.stops?.[i]);
+  const i=waiting.find(i=>{
+    const p=m.pos[i];
+    return !waiting.some(j=>m.pos[j]+s.count===p||(p!==m.end[i]&&m.pos[j]+s.count===p+1));
+  })??-1;
+  if(i<0)return '信在路上，接稳后再松手。带方向按跳就能越过队友。';
+  const p=m.pos[i], from=m.owners[p-1], next=p+1, to=m.owners[p];
+  const source=(from+1)+' 号在 '+pads[p]+' 垫';
+  if(m.pad[from]!==p)return (from+1)+' 号补到 '+pads[p]+' 垫。按方向和跳越过队友，落到帽子上可以再跳。';
+  if(p===m.end[i])return source+(m.net[from]===m.net_ticks?'松手投箱。':'按住跳键，网张开后松手投箱。');
+  if(m.pad[to]!==next){
+    const side=s.players[to].x>55+(next-1)*74?'左':'右';
+    return (to+1)+' 号向'+side+'跳去 '+pads[next]+' 垫，可借肩再跳。'+(from+1)+' 号先兜住信。';
+  }
+  if(m.net[from]!==m.net_ticks&&m.net[to]!==m.net_ticks)
+    return source+'、'+(to+1)+' 号在 '+pads[next]+' 垫一起按住跳键。箭头变绿后 '+(from+1)+' 号松手。';
+  if(m.net[to]!==m.net_ticks)return (to+1)+' 号在 '+pads[next]+' 垫站稳按住跳键张网。'+(from+1)+' 号等绿箭头再松手。';
+  return source+(m.net[from]===m.net_ticks?'松手，':'按住跳键张网再松手，')+'把信传给 '+(to+1)+' 号。';
+}
+</script>
+<!-- touch-pad:end -->
 <main>
 <header>
  <div class="brand">
@@ -124,7 +430,7 @@ footer b{color:var(--ink)}
  <button id="audio" title="关闭音效" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path id="waves" d="M17 8q3 4 0 8m3-11q5 7 0 14"/></svg></button>
  <button id="pause"><svg viewBox="0 0 24 24"><path id="pauseIcon" d="M8 5v14m8-14v14"/></svg><span>暂停</span><kbd>P</kbd></button>
  <button id="next" hidden><span>下一关</span><kbd>Enter</kbd></button>
- <button id="reset"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>重开<kbd>R</kbd></button>
+ <button id="reset"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg><span>重开</span><kbd>R</kbd></button>
  </nav>
 </header>
 <div class="stage">
@@ -133,11 +439,6 @@ footer b{color:var(--ink)}
  <canvas id="screen" width="480" height="480" aria-label="初遇草原游戏画面，可以点击角色切换"></canvas>
  <div id="overlay" class="notice"><span>正在进入草原…</span><button id="resume" hidden>继续游戏</button></div>
  </div></div>
- <div class="controls">
-  <button data-mask="1" aria-label="向左走"><svg viewBox="0 0 24 24"><path d="M20 12H4l7-7m-7 7 7 7"/></svg>向左 <kbd>A</kbd></button>
-  <button data-mask="2" aria-label="向右走"><svg viewBox="0 0 24 24"><path d="M4 12h16l-7-7m7 7-7 7"/></svg>向右 <kbd>D</kbd></button>
-  <button data-mask="4" aria-label="跳跃"><svg viewBox="0 0 24 24"><path d="M12 17V3l-6 6m6-6 6 6M5 21h14"/></svg>跳跃 <kbd>空格</kbd></button>
- </div>
  </section>
  <aside>
  <div class="world"><strong>初遇草原</strong><span id="progress">2 人组 · 已过 0 / 4 关</span></div>
@@ -155,7 +456,7 @@ footer b{color:var(--ink)}
  <div class="hint" aria-live="polite"><div><b id="task">跳过两道水沟</b><button id="guide" aria-pressed="true">隐藏提示</button></div><p id="tip">按住 D 向右跑，在第一道沟前按空格跳。</p></div>
  </aside>
 </div>
-<footer><span><b>单人试玩</b>　也可以用 ← → 移动，↑ 跳。点击小人即可换人。</span><span id="second"><b>同键盘协作</b>　J / L 移动，I 跳跃</span></footer>
+<footer><span><b>单人试玩</b>　<span id="first">A / D 移动，空格跳。点击小人换人。</span></span><span id="second"><b>同键盘协作</b>　J / L 移动，I 跳跃</span></footer>
 </main>
 <script>
 'use strict';
@@ -163,9 +464,15 @@ footer b{color:var(--ink)}
 const $ = s => document.querySelector(s);
 const canvas = $('#screen'), ctx = canvas.getContext('2d',{alpha:false});
 const coats = ['#56bcff','#ff994c','#89dc71','#ff8fa8','#bc9aff','#3aded0'];
-const chapters=['等我一下','最后一个怎么办？','先别松脚','风车开门'];
-const controls = [...document.querySelectorAll('[data-mask]')];
 const keys = new Map(), touches = new Map();
+const clipped = new Set();
+const controls = mountPad($('.screen'),'',{1:'A / ←',2:'D / →',4:'空格 / W / ↑'},touches,(source,bit,cancel)=>{
+  if(cancel&&(state?.mail||state?.mine)){stopMoving();return}
+  if(bit)touches.set(source,bit);
+  else touches.delete(source);
+  pushKeys();
+});
+mountLayout($('.game'),stopMoving);
 const countBits = value => (value>>>0).toString(2).split('1').length-1;
 const has = (mask,i) => !!(mask & (1<<i));
 const seatMask = (i,mask) => 32+8*i+mask;
@@ -222,7 +529,11 @@ function effects(s){
     tone(460,160,.12,.056);
   }
 }
+let mustRelease=false;
 function offline(){
+  mustRelease=true;
+  release();
+  for(const button of controls)button.disabled=true;
   $('#overlay').classList.remove('retry');
   $('#overlay').hidden=false; $('#resume').hidden=true;
   label($('#overlay span'),'正在重新连接模拟器…');
@@ -235,10 +546,26 @@ function send(codes){
     if(!response.ok)throw Error('Input failed');
   }).catch(offline).finally(()=>{--pending});
 }
-function release(){
+function release(saveNets=false){
+  const held=new Set();
+  if(saveNets&&state?.mail){
+    for(const key of keys.keys()){
+      if(order[key]===4)held.add(active);
+      if(buddy[key]===4)held.add((active+1)%count);
+    }
+    if([...touches.values()].includes(4))held.add(active);
+    const m=state.mail;
+    for(const i of held)if(m.net[i]===m.net_ticks)clipped.add(i);
+  }
   keys.clear(); touches.clear();
+  if(!saveNets)clipped.clear();
   for(const button of controls)button.classList.remove('down');
-  return Array.from({length:count},(_,i)=>seatMask(i,0));
+  return Array.from({length:count},(_,i)=>{
+    if(clipped.has(i))return seatMask(i,4);
+    // Keep a deliberate key-up already queued this tick when switching seats.
+    if(state?.mine||(state?.mail&&(!saveNets||held.has(i))))return 120+i;
+    return seatMask(i,0);
+  });
 }
 function restart(action,n=count){
   release(); active=0; count=n;
@@ -252,16 +579,22 @@ function togglePause(){
 }
 function select(i){
   if(state?.retry||i<0||i>=count||i===active||state?.phase==='won')return;
-  active=i; send([...release(),20+i]);
+  const inputs=release(!!state?.mail);
+  active=i; send([...inputs,20+i]);
 }
 function pushKeys(){
-  if(state?.retry){release();return}
+  if(mustRelease||state?.phase!=='playing'||state.retry){release();return}
   let a=0,b=0;
   for(const code of keys.keys()){
     a|=order[code]||0; b|=buddy[code]||0;
   }
   for(const v of touches.values())a|=v;
-  for(const el of controls)el.classList.toggle('down',!!(a & Number(el.dataset.mask)));
+  const second=(active+1)%count;
+  if(a)clipped.delete(active);
+  if(b)clipped.delete(second);
+  if(clipped.has(active))a=4;
+  if(clipped.has(second))b=4;
+  for(const el of controls)el.classList.toggle('down',!!(a & Number(el.dataset.bit)));
   send([seatMask(active,a),seatMask((active+1)%count,b)]);
 }
 function buildSeats(n){
@@ -275,13 +608,7 @@ function buildSeats(n){
     $('#seats').append(el);
   }
 }
-chapters.forEach((name,i)=>{
-  const el=document.createElement('button');
-  el.textContent='1-'+(i+1);
-  el.title='1-'+(i+1)+' '+name+' · 从头开始';
-  el.onclick=()=>restart(81+i);
-  $('#levels').append(el);
-});
+mountStages($('#levels'),code=>restart(code));
 for(let n=2;n<=6;n++){
   const el=document.createElement('button');
   el.textContent=n; el.setAttribute('aria-label',n+' 人');
@@ -297,17 +624,6 @@ $('#guide').onclick=()=>{
   label($('#guide'),guide?'隐藏提示':'显示提示');
   if(state)show(state);
 };
-for(const el of controls){
-  el.onpointerdown=e=>{
-    e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    touches.set(e.pointerId,Number(el.dataset.mask));pushKeys();
-  };
-  el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{
-    if(touches.delete(e.pointerId))pushKeys();
-  };
-  el.oncontextmenu=e=>e.preventDefault();
-}
 canvas.onclick=e=>{
   if(!state)return;
   const rect=canvas.getBoundingClientRect();
@@ -338,7 +654,7 @@ window.addEventListener('keydown',e=>{
   else select(Number(k.slice(-1))-1);
 });
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))pushKeys()});
-function stopMoving(){if(keys.size||touches.size)send(release())}
+function stopMoving(){if(keys.size||touches.size||clipped.size)send(release())}
 window.addEventListener('blur',stopMoving);
 window.addEventListener('pagehide',stopMoving);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMoving()});
@@ -388,11 +704,11 @@ function streamAdvice(s){
   const first=!has(s.crossed,id);
   const start=first?145:460, end=first?204:515;
   if(p.floor===SHOULDER)return ['这次要自己跳','从帽子上下来。每个人都要自己从岸边起跳，在对岸落地。'];
-  if(p.floor===AIR)return ['往右跳过'+(first?'窄沟':'宽沟'),'按住 D 不要松，落到对岸再停。'];
+  if(p.floor===AIR)return ['往右跳过'+(first?'窄沟':'宽沟'),'按住向右，落到对岸再停。'];
   if(p.x>(first?265:595))return ['回去补一次起跳','自己从沟的左岸起跳，稳稳落到对面。被队友驮过去不算哦。'];
-  if(p.x>=start&&p.x<=end)return [first?'现在跳！':'跳过去，点亮风铃！','按住 D，同时按空格。跳过水面再松手。'];
-  return first?['第一跳，跨过窄沟','按住 D 向右跑，快到水边时按空格。按 Tab 换人，每个人都要自己跳。']:
-    ['第二跳，跑上短坡','按住 D 跑上斜坡，靠近坡顶边缘再按空格。跳过第二道沟，点亮自己的风铃。'];
+  if(p.x>=start&&p.x<=end)return [first?'现在跳！':'跳过去，点亮风铃！','向右别松，点一下中间的跳键或按空格。过了水面再松手。'];
+  return first?['第一跳，跨过窄沟','按住右下角的 →，快到岸边时用另一指点中间的 ↑。也可以按 D 和空格。']:
+    ['第二跳，跑上短坡','向右跑上斜坡，靠近坡顶再起跳。跳过第二道沟，点亮自己的风铃。'];
 }
 function wallAdvice(s){
   const n=s.count, team=s.players;
@@ -498,13 +814,33 @@ function bridgeAdvice(s){
   return [high?'下组过桥压右板':'最前面的人过桥',direct(s,crowd,'按住 D 走到右板尽头停稳。'+(high?'高台上的人先等一等。':'后面的人跟上补空位。'))];
 }
 function advice(s){
+  if(s.mine){
+    if(s.phase==='won'||s.phase==='paused'||s.retry)
+      return [s.retry?'回到第 '+s.mine.section+' 段起点':s.phase==='won'?'三段全过！':'已暂停',mineHint(s)];
+    if(!s.mine.step)return [s.mine.section===1?'低头帮忙，轮流跳':'按键重试本段',mineHint(s)+
+      (s.count>2?' 单机只能同时控两人，三人以上请进联机房。':' 单箭头小跳，双箭头借力高跳。')];
+    if(mineSaved)return [mineSection(s.mine),mineHint(s)];
+    if(!guide)return ['看各自的箭头','按住方向低头，起跳时松开方向键。'];
+    return ['第 '+s.mine.beat+' 拍 · 车头在右',mineHint(s)+'。低头的先压稳，跳的人等亮灯再点。'];
+  }
+  if(s.mail){
+    if(s.phase==='won')return [s.mail.returning?'包裹已送达！':'邮件全部送达！',
+      s.level===8?'按 R 再送一轮，或按 Enter 回到初遇草原。':'按 Enter 进入下一关「'+stages[s.level].name+'」。按 R 重玩本关。'];
+    if(s.phase==='paused')return ['已暂停','继续后请重新按键。'];
+    if(!guide)return ['云端邮局',s.level===8?'去程投信，回程搭肩把包裹送到 A。':'把每封信送到亮起的邮筒，最后全员站上方格。'];
+    if(s.mail.box)return ['搭肩把包裹送回 A',boxHint(s)];
+    if(s.mail.swap===1)return ['第 '+s.mail.round+' 次换位 · 按新帽号站稳',mailHint(s)];
+    const title=clipped.has(active)?'按住跳键接管，再松手':s.mail.spring?'搭肩弹射，点亮开关':
+      s.level===5?'各组送出第一封信':'静止张网，方向加跳补位';
+    return [title,mailHint(s)+' 换人可保留张好的网。'];
+  }
   if(s.retry)return ['有人落水，全队重来','回到 1-'+s.level+' 起点，已通过的其他小关会保留。'];
   if(s.falling)return ['桥断了！','守桥的人要站到队友全部过河才能离开。'];
   if(s.level>=3&&s.players.some(p=>p.floor===AIR&&p.y>342))return ['踩空了！','桥还没铺好就走出岸边，会直接掉进河里。'];
   if(s.phase==='won'){
     const finish=s.level===4;
-    const title=finish&&s.cleared===15?'初遇草原，四关全过！':'全员到齐，过关！';
-    return [title,finish?'信封是下一章「云端邮局」的预告。按 Enter 回到第一关。':'按 Enter 进入下一关「'+chapters[s.level]+'」。按 R 可以重玩本关。'];
+    const title=finish&&(s.cleared&15)===15?'初遇草原，四关全过！':'全员到齐，过关！';
+    return [title,finish?'按 Enter 前往云端邮局，送出「第一封信」。':'按 Enter 进入下一关「'+stages[s.level].name+'」。按 R 可以重玩本关。'];
   }
   if(s.phase==='paused')return ['休息一下','按 P 或点击继续游戏，所有人都会从原地接着玩。'];
   if(!guide)return ['本关目标',[
@@ -516,6 +852,9 @@ function advice(s){
   return s.level===1?streamAdvice(s):s.level===2?wallAdvice(s):bridgeAdvice(s);
 }
 function seatState(s,p,i){
+  if(s.mine)return mineStatus(s,i);
+  if(s.mail&&!s.unlocked&&(p.floor===GROUND||s.mail.box||s.mail.swap===1||s.mail.launched&(1<<i)))
+    return clipped.has(i)?'夹网':mailStatus(s,i);
   if(has(s.wet,i))return '落水';
   if(has(s.ready,i))return '终点';
   if(p.floor===SHOULDER)return has(s.plate|s.far,i)?'已计重':'搭肩';
@@ -539,6 +878,9 @@ function seatState(s,p,i){
   return p.vx?'跑动':'待命';
 }
 const symbols={
+  lamp:'M8 6V5a4 4 0 0 1 8 0v1M5 7h14M7 7v12m10-12v12M5 20h14M12 11v4m-2-2h4',
+  flag:'M5 21V4c5-5 9 4 15 0v10c-6 4-10-5-15 0',
+  letter:'M2 5h20v14H2zM2 5l10 8L22 5',
   wave:'M2 8q3 4 7 0t6 0t7 0M2 15q3 4 7 0t6 0t7 0',
   bell:'M5 14V9a7 7 0 0 1 14 0v5l2 3H3zM10 21h4',
   step:'M3 20v-5h6v-5h6V5h6M3 20h18',
@@ -556,7 +898,29 @@ function meter(id,title,done,total,icon){
 }
 function mechanism(s){
   const n=s.count, locked=s.unlocked;
-  meter('#goal','终点',countBits(s.ready),n);
+  if(s.mine){
+    const m=s.mine;
+    meter('#pressure','拍次',m.step?m.beat:0,m.total,'wave');
+    meter('#relay','蓄力',m.press[active],6,'plate');
+    meter('#goal','矿灯',mineLights(s),mineSections.length,'lamp');
+    return mineCue(s);
+  }
+  meter('#goal','终点',countBits(s.ready),n,'flag');
+  if(s.mail){
+    const m=s.mail;
+    if(m.box){
+      const b=m.box;
+      meter('#pressure','过杆',b.leg+b.gate,b.legs,'wave');
+      meter('#relay','送达',b.leg+(b.mode===4),b.legs,'letter');
+      return b.mode===3?'掉包 · 重新搭肩':b.mode===4?'已送达':'包裹 · F → A';
+    }
+    if(s.level===6)meter('#pressure','开关',countBits(m.seals),3,'wave');
+    else if(m.swap===1)meter('#pressure','换位',swappedCount(s),n,'wave');
+    else meter('#pressure','张网',m.net.filter(t=>t===m.net_ticks).length,n,'wave');
+    meter('#relay',s.level===8?'去信':'投箱',m.pos.filter(p=>p===7).length,m.end.filter(Boolean).length,'letter');
+    if(s.level===7&&!s.unlocked)return m.swap===1?'第 '+m.round+' 次换位':exchangePreview(m);
+    return s.unlocked?'全员集合':s.level===8?'去信 · A → F':m.flight.filter(Boolean).length+' 封在途';
+  }
   if(s.level===1){
     meter('#pressure','窄沟',countBits(s.crossed),n,'wave');
     meter('#relay','风铃',countBits(s.bells),n,'bell');
@@ -583,29 +947,45 @@ function mechanism(s){
 }
 function show(s){
   effects(s);
-  if(s.retry || (state?.retry&&!s.retry))release();
+  if(mineChanged(s,state)||mailChanged(s,state))stopMoving();
+  if(s.level!==state?.level){
+    labelPad(controls,!!s.mine);
+    label($('#reset span'),s.mine?'整关重开':'重开');
+    $('#reset').title=s.mine?'R 从第 1 段重开，重置本关矿灯':'重开本关';
+    const world=s.mine?'疯狂矿山':s.mail?'云端邮局':'初遇草原';
+    document.title='咔嗒一起跳 · '+world;
+    canvas.setAttribute('aria-label',world+'游戏画面，可以点击角色切换');
+    label($('.world strong'),world);
+  }
+  const blocked=s.phase!=='playing'||!!s.retry;
+  if(blocked||state?.retry)release();
+  for(const button of controls)if(button.disabled!==blocked)button.disabled=blocked;
+  if(s.active!==state?.active)canvas.parentElement.style.setProperty('--coat',coats[s.active]);
   active=s.active; count=s.count; state=s;
   if($('#seats').children.length!==count)buildSeats(count);
   const paused=s.phase==='paused', won=s.phase==='won';
   $('#overlay').classList.toggle('retry',!!s.retry);
-  $('#overlay').hidden=!paused&&!s.retry;
+  $('#overlay').hidden=!paused&&(!s.retry||!!s.mine);
   $('#resume').hidden=!paused;
   const lost=s.players.findIndex((_,i)=>has(s.wet,i));
-  label($('#overlay span'),s.retry?(lost+1)+' 号落水 · 全队重来':'已暂停');
+  label($('#overlay span'),s.retry&&!s.mine?(lost+1)+' 号落水 · 全队重来':'已暂停');
   label($('#pause span'),paused?'继续':'暂停');
   $('#pauseIcon').setAttribute('d',paused?'M6 4l13 8-13 8z':'M8 5v14m8-14v14');
   $('#pause').hidden=won; $('#next').hidden=!won;
-  label($('#next span'),s.level===4?'再玩一轮':'下一关');
-  label($('h2'),chapters[s.level-1]);
-  label($('#progress'),count+' 人组 · 已过 '+countBits(s.cleared)+' / 4 关');
+  if(s.unlocked&&s.mail)clipped.clear();
+  label($('#next span'),s.level===8||s.mine?'回到草原':s.level===4?'前往邮局':'下一关');
+  label($('h2'),currentStage(s).name);
+  label($('#progress'),count+' 人组 · '+(s.mine?mineSection(s.mine):
+    '已过 '+countBits((s.cleared>>(s.mail?4:0))&15)+' / 4 关'));
   Array.from($('#levels').children).forEach((el,i)=>{
-    const cleared=has(s.cleared,i);
-    el.setAttribute('aria-pressed',String(s.level===i+1));
-    el.setAttribute('aria-label','1-'+(i+1)+' '+chapters[i]+(cleared?'，已过关':''));
+    const stage=stages[i],cleared=has(s.cleared,stage.id-1);
+    el.setAttribute('aria-pressed',String(s.level===stage.id));
+    el.setAttribute('aria-label',stage.label+' '+stage.name+(cleared?'，已过关':''));
     el.classList.toggle('done',cleared);
   });
   label($('#active'),won?'全员过关':'操控 '+(active+1)+' 号');
-  label($('#second'),'同键盘协作　J / L 移动，I 跳跃，控制 '+((active+1)%count+1)+' 号');
+  label($('#first'),s.mine?'A / D 向左或向右低头，空格跳。':'A / D 移动，空格跳。点击小人换人。');
+  label($('#second'),'同键盘协作　J / L '+(s.mine?'低头':'移动')+'，I 跳跃，控制 '+((active+1)%count+1)+' 号');
   for(const el of $('#counts').children)el.setAttribute('aria-pressed',String(Number(el.textContent)===count));
   Array.from($('#seats').children).forEach((el,i)=>{
     const status=seatState(s,s.players[i],i);
@@ -617,7 +997,7 @@ function show(s){
   });
   const status=mechanism(s);
   label($('#mechanism'),won?'过关！':paused?'已暂停':status);
-  $('#mechanism').classList.toggle('alert',!!(s.falling||s.wet));
+  $('#mechanism').classList.toggle('alert',!!(s.falling||s.wet||s.retry));
   const [title,tip]=advice(s);
   $('.hint').classList.toggle('won',won);
   $('.hint').classList.toggle('fail',!!(s.retry||s.falling));
@@ -634,7 +1014,14 @@ async function frame(){
       if(!r.ok||s?.game_id!=='snap_jump')throw Error('No simulator');
       const image=await createImageBitmap(await r.blob());
       ctx.drawImage(image,0,0);image.close();
-      if(!pending&&revision===seq)show(s);
+      if(!pending&&revision===seq){
+        if(mustRelease){
+          // Clear the native mask as well, even when the original key-up was lost.
+          count=s.count;
+          send(release());
+          mustRelease=false;
+        }else show(s);
+      }
     }else delay=200;
   }catch{offline();delay=750}
   setTimeout(frame,Math.max(delay,30-(performance.now()-start)));

@@ -14,8 +14,9 @@ static void prepare(sj_game_t *g, sj_player_t *p)
     int direction=!!(p->keys&SJ_RIGHT)-!!(p->keys&SJ_LEFT);
     if (p->splash>20) direction=0;
     /* vx is relative to the carrier. Idle passengers stop sliding at once. */
+    bool launched=(g->mail.launched & BIT(p-g->players))!=0;
     if (!direction && p->contact==SJ_SHOULDER) p->vx=0;
-    else p->vx+=limit(direction*RUN-p->vx,-ACCEL,ACCEL);
+    else if (!launched || direction) p->vx+=limit(direction*RUN-p->vx,-ACCEL,ACCEL);
     if (direction) p->face=direction;
     if (p->contact!=SJ_AIR) p->grace=COYOTE;
     else if (p->grace) --p->grace;
@@ -36,7 +37,7 @@ static void prepare(sj_game_t *g, sj_player_t *p)
         if (p->vy < -TAP) p->vy=-TAP;
         p->short_jump=true;
     }
-    p->vy=limit(p->vy+FALL_ACCEL,-LEAP,TERMINAL);
+    p->vy=limit(p->vy+FALL_ACCEL,launched?-SJ_SPRING_SPEED:-LEAP,TERMINAL);
 }
 
 /* Resolve the swept horizontal interval against standing bodies. A rider
@@ -114,6 +115,7 @@ static sj_contact_t surface(const sj_game_t *g, const sj_player_t *p, int *y)
         }
     }
     *y=UNIT(SJ_LOW);
+    if (sj_is_mail(g->level)) return SJ_GROUND;
     if (x<=SJ_WEST) return SJ_GROUND;
     if (x>=SJ_EAST) return SJ_HILL;
     if (g->bridge==SJ_SPAN) return SJ_BRIDGE;

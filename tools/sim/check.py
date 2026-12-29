@@ -626,7 +626,7 @@ def main():
                     solve(t)
                     check_or_write(t, args.record)
                     t.send(85)
-                    t.assert_ok(t.s["level"] == level%4+1 and t.s["count"] == count, "next")
+                    t.assert_ok(t.s["level"] == level+1 and t.s["count"] == count, "next")
                     t.send(80+level)
                     t.restart()
                 t.assert_ok(t.s["cleared"] == 15, "incomplete chapter")

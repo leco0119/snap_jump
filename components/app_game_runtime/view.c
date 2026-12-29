@@ -90,7 +90,7 @@ static void river(canvas_t c, const sj_game_t *g, int y)
     }
 }
 
-static void stream(canvas_t c, const sj_game_t *g)
+static void stream(canvas_t c, const sj_game_t *g, unsigned focus)
 {
     int x=-g->camera, y=SJ_FLOOR, top=y-SJ_RISE;
     river(c,g,395);
@@ -102,11 +102,10 @@ static void stream(canvas_t c, const sj_game_t *g)
     paint(c,ART_signJump,x+452,top-35);
     paint(c,ART_flowers,x+330,y-38);
     paint(c,ART_ridge,x+SJ_BELL-2,top-2);
-    paint(c,ART_trail,x+85,y+44);
-    paint(c,ART_trail,x+386,y+40);
+    /* Leave the soil below the jump signs clear for the touch controls. */
     paint(c,ART_bellArch,x+602,top-125);
     /* One moving clapper at the finish and a colour per personal crossing. */
-    paint(c,(g->bells&(1u<<g->active))?ART_bell0+g->active:ART_bellOff,x+628,top-90+bob(g->tick/5));
+    paint(c,(g->bells&(1u<<focus))?ART_bell0+focus:ART_bellOff,x+628,top-90+bob(g->tick/5));
     for (unsigned i=0; i<g->count; ++i) {
         bool rung=(g->bells&(1u<<i))!=0;
         int px=x+696+31*(int)i-15*(int)(g->count-1);
@@ -122,7 +121,6 @@ static void wall(canvas_t c, const sj_game_t *g)
     paint(c,ART_tuft,x+148,SJ_FLOOR-36);
     paint(c,ART_bank,x-4,SJ_FLOOR-2);
     paint(c,ART_ridge,x+SJ_WALL-2,SJ_TOP-2);
-    paint(c,ART_trail,x+66,SJ_FLOOR+48);
     paint(c,ART_trail,x+386,SJ_TOP+93);
     flag(c,g,SJ_TOP);
 }
@@ -153,7 +151,6 @@ static void crossing(canvas_t c, const sj_game_t *g)
     }
     paint(c,ART_turf,x-6,y-2);
     paint(c,ART_ridge,x+SJ_EAST-2,y-2);
-    paint(c,ART_trail,x+482,y+37);
     paint(c,ART_post,x+SJ_WEST-11,y+4);
     paint(c,ART_post,x+SJ_EAST-6,y+4);
     if (g->bridge)
@@ -258,19 +255,30 @@ static void cheer(canvas_t c, const sj_game_t *g)
     }
 }
 
-void sj_paint(const sj_game_t *g, uint16_t *pixels, size_t stride)
+#include "private/mail_view.inc"
+#include "private/mine_view.inc"
+
+void sj_paint(const sj_game_t *g, unsigned focus, uint16_t *pixels, size_t stride)
 {
     canvas_t c = {pixels,stride};
-    landscape(c,g);
-    if (g->level==SJ_MEADOW) stream(c,g);
-    else if (g->level==SJ_SHOULDER_ROOM) {
-        wall(c,g);
-        mechanism(c,g);
-    } else crossing(c,g);
-    for (unsigned i=g->count; i-- > 0;) {
-        if (i != g->active) player(c,g,i);
+    if (g->level==SJ_MINE) {
+        mine_view(c,g,focus);
+        return;
     }
-    player(c,g,g->active);
+    bool postal=sj_is_mail(g->level);
+    if (postal) mail_view(c,g,focus);
+    else {
+        landscape(c,g);
+        if (g->level==SJ_MEADOW) stream(c,g,focus);
+        else if (g->level==SJ_SHOULDER_ROOM) {
+            wall(c,g);
+            mechanism(c,g);
+        } else crossing(c,g);
+    }
+    for (unsigned i=g->count; i-- > 0;) {
+        if (i != focus) player(c,g,i);
+    }
+    player(c,g,focus);
     if (g->won) {
         cheer(c,g);
         return;
@@ -290,11 +298,22 @@ void sj_paint(const sj_game_t *g, uint16_t *pixels, size_t stride)
         }
         return;
     }
-    const sj_player_t *p = &g->players[g->active];
+    const sj_player_t *p = &g->players[focus];
     int x = p->x/SJ_SUB-g->camera;
     int y = p->y/SJ_SUB;
+    /* Leave the space above the riders, parcel and low bars unobstructed. */
+    if (postal && (p->contact==SJ_SHOULDER || (g->mail.launched&(1u<<focus)) ||
+                   g->mail.returning)) {
+        mail_side_marker(c,g,x,y);
+        return;
+    }
     for (unsigned i=0; i<g->count; ++i) {
-        if (g->players[i].support==(int)g->active && x>55) {
+        if (g->players[i].support!=(int)focus) continue;
+        if (postal) {
+            mail_side_marker(c,g,x,y);
+            return;
+        }
+        if (x>55) {
             paint(c,ART_beside,x-52+bob(g->tick/4),y-44);
             return;
         }
