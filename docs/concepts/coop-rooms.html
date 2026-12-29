@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>同一关，几个人怎么玩？ · 咔嗒一起跳</title>
+  <style>
+    :root{
+      --background:#fffefa;--foreground:#22314a;--destructive:#b42334;
+      --viz-series-1:#3799ed;--viz-series-2:#ff9139;--viz-series-3:#44c88c;
+      --yellow:#ffce45;--green:#20845a;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f4e5;color:var(--foreground);
+      font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+    main{max-width:1072px;margin:auto;padding:clamp(12px,3vw,28px)}
+    .intro{margin-bottom:18px}
+    .intro span{font-size:14px;font-weight:700;letter-spacing:.08em;color:#226556}
+    h1{font-size:clamp(24px,5vw,32px);line-height:1.3;margin:6px 0}
+    h2{font-size:18px;margin:0}
+    p{font-size:15px;line-height:1.65;color:#41536a;margin:0}
+    main>div{background:var(--background);border:2px solid var(--foreground);border-radius:20px;
+      padding:clamp(12px,2.5vw,22px);box-shadow:0 4px var(--foreground)}
+    .viz-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+    .text-small{font-size:14px;color:#42566e}
+    .btn{color:inherit;cursor:pointer;background:var(--background);border:1px solid #9aa8af;
+      border-radius:10px;min-height:40px;min-width:40px;padding:6px 11px;font:inherit;font-weight:650}
+    .btn:hover:enabled{background:#f9f2d4;border-color:var(--foreground)}
+    .btn[aria-pressed="true"],.btn[aria-pressed="true"]:hover{background:var(--yellow);
+      border-color:var(--foreground);box-shadow:0 2px var(--foreground)}
+    .btn:disabled{cursor:default;opacity:.45}
+    :focus-visible{outline:3px solid #1d6eaa;outline-offset:3px}
+    svg{height:auto}
+    #coop-rooms{display:grid;gap:14px;container-type:inline-size}
+    #coop-rooms .cr-head,#coop-rooms .cr-nav,#coop-rooms .cr-pair,#coop-rooms .cr-extras{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+    #coop-rooms .cr-head{justify-content:space-between;gap:12px}
+    #coop-rooms .cr-pair{align-items:flex-start;gap:16px}
+    #coop-rooms .cr-plate{display:grid;gap:7px;flex:1 1 284px;min-width:0}
+    #coop-rooms .cr-plate header{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+    #coop-rooms .cr-plate svg{display:block;width:100%;height:auto;border-radius:14px}
+    #coop-rooms .cr-plate output{display:block;line-height:1.5}
+    #coop-rooms .cr-art{position:relative;width:100%;max-width:480px;justify-self:center;aspect-ratio:1}
+    #coop-rooms .cr-scrub{flex:1 1 120px;min-width:80px}
+    #coop-rooms .cr-nav{gap:6px 12px}
+    #coop-rooms .cr-stage{font-weight:500}
+    #coop-rooms .cr-rule{line-height:1.5}
+    #coop-rooms .cr-error{color:var(--destructive);font-weight:500}
+    #coop-rooms .cr-note{flex:1 1 240px;line-height:1.5}
+    @container (max-width:610px){#coop-rooms .cr-head{padding-right:0}#coop-rooms .cr-plate{flex-basis:100%}#coop-rooms .cr-nav{gap:6px}#coop-rooms .cr-scrub{flex-basis:80px}}
+    .form-range{display:block;width:100%;margin:0;accent-color:#16665a;min-height:34px;cursor:pointer}
+    .form-label{font-size:14px;font-weight:650;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .form-select{color:inherit;font:inherit;background:white;border:1px solid #9caaac;padding:8px;border-radius:8px}
+    .cr-note,.cr-plate output{font-size:15px}
+    .cr-rule{padding:12px 16px;background:#e7f5ee;border-radius:12px}
+    .cr-nav{font-variant-numeric:tabular-nums}
+    hr{width:100%;height:1px;border:0;background:#dadecf;margin:0}
+  </style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <span>咔嗒一起跳 · 早期交互草图</span>
+    <h1>同一关，几个人怎么玩？</h1>
+    <p>选择一种玩法和人数，用箭头或滑杆对照双人组和多人组。下方可指定一名队员漏做动作，观察其他人会遇到什么问题。这三个关卡都是候选方案。</p>
+  </header>
+<div id="coop-rooms" lang="zh-CN">
+  <div class="cr-head">
+    <div class="viz-controls" role="group" aria-label="关卡">
+      <button type="button" class="btn" data-level="0" aria-pressed="true">① 拉我一把</button>
+      <button type="button" class="btn" data-level="1" aria-pressed="false">② 空邮接力</button>
+      <button type="button" class="btn" data-level="2" aria-pressed="false">③ 别一起跳</button>
+    </div>
+    <div class="viz-controls" role="group" aria-label="和两人玩法对比">
+      <span class="text-small">对比人数</span>
+      <button type="button" class="btn" data-count="3" aria-pressed="false">3</button>
+      <button type="button" class="btn" data-count="4" aria-pressed="false">4</button>
+      <button type="button" class="btn" data-count="5" aria-pressed="false">5</button>
+      <button type="button" class="btn" data-count="6" aria-pressed="true">6</button>
+    </div>
+  </div>
+  <div class="cr-rule"></div>
+  <div class="cr-nav">
+    <button type="button" data-go="-1" class="btn" aria-label="上一幕">←</button>
+    <span class="cr-stage tabular-nums"></span>
+    <div class="cr-scrub"><input class="form-range" aria-label="分镜进度" type="range" min="0" max="3" step="1" value="1"/></div>
+    <button type="button" data-go="1" class="btn" aria-label="下一幕">→</button>
+  </div>
+  <div class="cr-pair">
+    <section class="cr-plate">
+      <header><h2>2 人</h2><span class="text-small"></span></header>
+      <div class="cr-art"><svg viewBox="0 0 480 480" role="img" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <output></output>
+    </section>
+    <section class="cr-plate">
+      <header><h2>6 人</h2><span class="text-small"></span></header>
+      <div class="cr-art"><svg viewBox="0 0 480 480" role="img" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <output></output>
+    </section>
+  </div>
+  <hr>
+  <div class="cr-extras">
+    <div class="viz-controls">
+      <label class="form-label">多人组漏做一次
+        <select class="form-select" aria-label="多人组漏做动作的队员"><option value="0">正常配合</option></select>
+      </label>
+    </div>
+    <div class="cr-note" aria-live="polite"></div>
+  </div>
+  <script>
+  (()=>{
+    const root=document.getElementById('coop-rooms');
+    const one=q=>root.querySelector(q), all=q=>Array.from(root.querySelectorAll(q));
+    const range=one('input'), problem=one('select'), plates=all('.cr-plate');
+    const ink='#22314a',cream='#fff4d4',gold='#ffce45',red='#d83845';
+    const coats=['','#56bbff','#ff9648','#7bdf86','#ff8eae','#bb9aff','#43e2d7'];
+    const rules=[
+      '一组共用一根绳。留守者踩住弹簧，队友起跳时松脚。上去的人要一起拉绳，才能把留守者接上来。',
+      '六个垫子按编号轮流认人。下家按住张网，上家松手把信弹过去。每隔两拍发一封，没人接就停在网里。',
+      '每人控制自己的车厢。遇石头跳，进矮洞压低身子，过断轨再跳。任何一节撞上，整列停车。'
+    ];
+    const names=[
+      ['分组上台','松脚弹射','回拉搭档','全员到顶'],
+      ['起手','第二棒','中段交接','换位','合拍','首封入箱','继续传','第二封入箱','最后一棒前','全部入箱'],
+      ['出站','车头跳石','后车跟跳','前低后跳','错开节奏','各看脚下','准备过沟','车头越沟','后车越沟','中段越沟','后排越沟','接近车站','最后一跳','全员到站']
+    ];
+    const defaults=[1,4,3];
+    let level=0,count=6,shot=1,missing=0;
+    const group=(x,y,s,body)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+body+'</g>';
+    const box=(x,y,w,h,c,r=0,stroke='none',t=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+t+'"/>';
+    const dot=(x,y,r,c,stroke='none',t=0)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+t+'"/>';
+    const line=(d,c,t=3,fill='none',dash='')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+t+'" fill="'+fill+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>';
+    const number=(x,y,n,size=20,c=ink)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-family="Arial, sans-serif" font-weight="bold" text-anchor="middle" fill="'+c+'">'+n+'</text>';
+    const row=(n,f)=>Array.from({length:n},(_,j)=>f(j)).join('');
+    function spark(x,y,c=gold,s=1){
+      return group(x,y,s,line('M0-11L3-3 10 0 3 3 0 11-3 3-10 0-3-3Z',c,1,c));
+    }
+    function arrow(x1,y1,x2,y2,c=ink){
+      const a=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+      return line('M'+x1+' '+y1+'L'+x2+' '+y2,c,3.5,'none','3 7')+
+        '<g transform="translate('+x2+' '+y2+') rotate('+a+')">'+line('M-10-7L0 0-10 7',c,4)+'</g>';
+    }
+    function alertMark(x,y){
+      return dot(x,y,14,red,cream,3)+line('M'+x+' '+(y-7)+'v8',cream,4)+dot(x,y+7,2.2,cream);
+    }
+    function player(id,x,y,pose='',scale=1,miss=false){
+      const c=coats[id],jump=pose==='jump',low=pose==='low',pull=pose==='pull';
+      let a='';
+      if(!jump)a+='<ellipse rx="21" ry="4" fill="#24304a" opacity=".17"/>';
+      a+=line(jump?'M-7-12L-14-5H-18M7-12L12-2H16':'M-8-12V-3H-12M8-12V-3H12',ink,6);
+      const hands=jump?'M-14-21L-23-30M14-21L23-30':pull?'M-14-21L-23-24M14-21L23-24':'M-14-21L-21-14M14-21L21-14';
+      a+=line(hands,ink,5)+box(-17,-39,34,31,c,10,ink,3);
+      a+=box(-13,-30,26,15,ink,7)+line('M-5-24v4M5-24v4',cream,3.3);
+      const hats=['','M-19-32Q-19-56 0-56T19-32Z','M-19-32V-46Q-19-53-12-53H12Q19-53 19-46V-32Z','M-20-32L-16-48 0-59 16-48 20-32Z','M-19-32L-21-55-9-51Q0-56 9-51L21-55 19-32Z','M-19-32L-21-46-10-55H10L21-46 19-32Z','M-18-32L-15-54H15L18-32Z'];
+      a+=line(hats[id],ink,3,c)+line('M-20-32H20',ink,3);
+      a+=number(0,-36,id,19);
+      if(miss)a+=alertMark(0,-77);
+      return '<g data-player="'+id+'" transform="translate('+x+' '+y+') scale('+scale+' '+(scale*(low?.70:1))+')">'+a+'</g>';
+    }
+    function cloud(x,y,k){
+      return group(x,y,k,dot(-26,0,14,'#fff6da')+dot(-6,-10,21,'#fff6da')+dot(19,-4,16,'#fff6da')+box(-45,-1,90,15,'#fff6da',7));
+    }
+    function flag(x,y,done=false){
+      return group(x,y,1,line('M0 0V-60',ink,4)+dot(0,-61,4,gold,ink,2)+
+        line('M1-56H37L29-44 37-31H1Z',ink,2.5,done?'#80e19d':gold)+
+        (done?line('M8-44l5 5 10-11',ink,3):dot(16,-44,5,cream))+box(-7,-5,14,6,ink,2));
+    }
+    function deck(x,y,w,color){
+      return group(x,y,1,box(0,0,w,19,ink,4)+box(3,3,w-6,6,color,2)+dot(10,14,2,'#8f99aa')+dot(w-10,14,2,'#8f99aa'));
+    }
+    function crews(n){
+      return {2:[[],[1,2],[]],3:[[],[1,2,3],[]],4:[[1,2],[],[3,4]],5:[[1,2],[],[3,4,5]],6:[[1,2],[3,4],[5,6]]}[n];
+    }
+    function sky(n,k,m){
+      const groups=crews(n);
+      const active=groups.filter(g=>g.length);
+      let a=box(0,0,480,480,'#93d9e4');
+      a+=dot(361,50,30,'#ffe392')+cloud(62,45,.78)+cloud(335,72,.52)+cloud(160,218,.68)+cloud(431,250,1.2);
+      a+=line('M0 356L81 243 146 313 244 222 350 348 438 280 480 320V480H0Z','#76bfc8',1,'#76bfc8');
+      a+=line('M0 366L88 324 193 388 282 315 426 380 480 341V480H0Z','#529eab',1,'#529eab');
+      a+=line('M0 0Q122 58 233 0M233 0Q350 60 480 0','#458797',2);
+      a+=row(12,i=>{const x=13+40*i,y=29-29*Math.pow((x%240-120)/120,2);return group(x,y,1,line('M-6 0H6L1 12Z','none',0,[cream,'#ef8563','#ffcd56'][i%3]));});
+      a+=flag(21,144,k===3);
+      a+=deck(-4,144,488,'#ffdd83');
+      a+=box(0,403,480,77,'#367781')+row(16,i=>box(i*33,420+(i%2)*6,23,60,'#2c626f',5));
+      a+=deck(-4,402,488,'#ffdd83');
+      groups.forEach((g,i)=>{
+        const x=84+156*i,enabled=g.length>0,fail=g.includes(m),stage=fail?(m===g[0]?0:2):k;
+        let b=line('M-24 166V383M24 166V383','#438994',3,'none','5 8');
+        b+=box(-30,160,60,18,ink,4)+dot(0,177,11,ink)+dot(0,177,6,enabled?gold:'#6a8094');
+        b+=box(-66,389,132,13,ink,3)+box(-61,392,122,5,enabled?'#ef9062':'#6c8191',2);
+        b+=line('M-44 389l11-8 11 8 11-8 11 8 11-8 11 8 11-8 11 8',ink,3);
+        if(!enabled){
+          b+=box(-64,371,128,11,'#537a89',3,ink,2)+line('M-12 342H12','#46858c',5);
+        }else{
+          const base=g[0],air=g.slice(1),pad=stage===3?144:stage===2&&!fail?285:372;
+          if(stage!==3){
+            b+=line('M0 178V'+pad,ink,5)+line('M0 178V'+pad,'#fff1bf',2,'none','5 6');
+            b+=box(-30,pad,60,11,coats[base],3,ink,3);
+            if(stage<2||fail)b+=line('M-63 372H-32M32 372H63',ink,8);
+          }
+          if(stage===1){
+            b+=row(3,j=>line('M'+(-16+16*j)+' 349l-3-12 6-8',gold,3));
+          }
+          if(stage===2&&!fail)b+=arrow(-40,308,-40,240);
+          if(stage===3)b+=spark(0,64,'#fff7cc',.75);
+          b+=player(base,0,pad-1,stage===0?'low':stage===3?'jump':'',.92,m===base);
+          air.forEach((id,j)=>{
+            const px=air.length===2?(j?46:-46):46;
+            const py=[371,251,143,143][stage];
+            if(stage===1)b+=arrow(px,335,px,276);
+            if(stage===2){
+              const sign=Math.sign(px);
+              b+=line('M0 145L'+(sign*13)+' 121H'+(sign*26),ink,4);
+              b+=dot(sign*19,121,6,m===id?red:gold,ink,2);
+            }
+            b+=player(id,px,py,stage===1||stage===3?'jump':stage===2&&m!==id?'pull':'',.89,m===id);
+          });
+        }
+        a+=group(x,0,1,b);
+      });
+      const bases=active.map(g=>g[0]).join('、'),fly=active.flatMap(g=>g.slice(1)).join('、');
+      const stuck=groups.find(g=>g.includes(m));
+      const desc=[
+        bases+' 号留在弹台，和同绳队友商量起跳时机。',
+        bases+' 号松脚，把 '+fly+' 号弹到上层。',
+        fly+' 号拉绳，接回 '+bases+' 号。'+(n%2?'三人组要两人一起拉。':''),
+        '最后一块弹台升到顶，'+n+' 人一起过关。'
+      ];
+      const error=!m?'':m===stuck[0]?m+' 号没松脚，同组的 '+stuck.slice(1).join('、')+' 号弹不起来。':m+' 号没拉绳，'+stuck[0]+' 号留在井底。';
+      return {a,label:active.map(g=>g.join(' + ')).join('　/　'),text:error||desc[k],note:m?'只重试这组。弹射没对上就重新蓄力，漏拉时搭档留在安全台。':n%2?'三人组一人压簧、两人弹起，各拉一只把手。':'一组一根独立绳。只要还有人没被拉上来，终点旗就不会变绿。'};
+    }
+    function envelope(x,y,k,tilt){
+      const letter=box(-26,-17,52,34,cream,4,ink,3)+line('M-24 14L-6-1 6-1 24 14','#e1ba86',2)+
+        line('M-24-14L0 4 24-14',ink,2.7)+dot(0,3,6,'#ed6442',ink,2);
+      return group(x,y,k,'<g transform="rotate('+tilt+')">'+letter+'</g>');
+    }
+    function mail(n,k,m){
+      const sequence=Array.from({length:6},(_,i)=>i%n+1), x=j=>55+74*j;
+      const letters=Math.floor(n/2),end=5+2*(letters-1),rear=k-2*(letters-1);
+      const passes=Array.from({length:letters},(_,i)=>k-2*i).filter(j=>j>=0&&j<6);
+      const done=k>end,pausedAt=m?Math.max(0,m-2):-1;
+      let a=box(0,0,480,480,'#ffdda5')+box(0,54,480,145,'#a7d7d0');
+      a+=cloud(46,104,.84)+cloud(312,107,.68);
+      a+=row(10,j=>{
+        const y=145-((j*19)%45),c=['#89b9b4','#69a3a7','#71aeb4'][j%3];
+        return box(j*52-18,y,50,95,c,3)+box(j*52+9,y-14,11,19,c)+row(2,b=>box(j*52-9+19*b,y+12,9,19,'#ffdc99',3));
+      });
+      a+=box(0,181,480,15,'#b07352')+box(0,196,480,220,'#ffda9d');
+      a+=row(15,j=>box(2+33*j,203,6,191,'#f4c988',2));
+      a+=row(12,j=>{
+        const c=j%2?'#fff3d3':'#ed7050';
+        return box(j*40,0,40,42,c)+dot(20+j*40,39,20,c);
+      });
+      a+=box(0,0,480,12,'#983d3e');
+      a+=dot(240,72,44,'#873f43')+dot(240,72,38,'#fff2cd')+dot(240,72,32,'#ffdc86');
+      a+=row(12,t=>dot(240+Math.cos(t*Math.PI/6)*28,72+Math.sin(t*Math.PI/6)*28,2.3,'#904d3c'));
+      a+=line('M240 72V51M240 72l'+(18*Math.sin((Math.min(k,end)+1)*Math.PI/6))+' '+(-18*Math.cos((Math.min(k,end)+1)*Math.PI/6)),ink,4)+dot(240,72,4,red);
+      a+=box(386,99,76,89,'#bf4e40',11,ink,4)+box(381,107,86,12,'#fb8565',5,ink,3);
+      a+=box(394,131,60,14,ink,4)+envelope(424,165,.52,0);
+      a+=box(17,124,90,54,'#c1814f',4,ink,3)+line('M27 144H75M27 154H64',cream,3)+envelope(86,154,.55,-8);
+      a+=box(0,385,480,95,'#b66b4f')+box(0,404,480,76,'#995847');
+      a+=row(7,j=>box(4+69*j,418,60,39,'#ae6e52',5)+box(22+69*j,424,23,6,'#efd29f',2));
+      a+=deck(-2,385,484,'#ffc454');
+      const positions=Array.from({length:n},(_,j)=>{
+        const next=sequence.findIndex((who,i)=>who===j+1&&i>=rear);
+        return next<0?sequence.lastIndexOf(j+1):next;
+      });
+      sequence.forEach((who,j)=>{
+        const px=x(j),live=passes.includes(j),lit=j<=rear&&j!==pausedAt;
+        let p=box(-22,345,44,40,'#b88665',3,ink,3)+line('M-17 354l34 22m-34 0 34-22','#ffdda7',3);
+        p+=box(-31,332,62,17,coats[who],5,ink,3)+dot(0,368,13,lit?'#52ae72':'#f2bc76',ink,2);
+        if(lit)p+=line('M-6 367l5 5 8-10',cream,3);
+        else if(j<=k&&j!==pausedAt)p+=dot(0,368,6,ink);
+        if(live)p+=line('M-29 328L-20 321M29 328L20 321',ink,3);
+        if(!positions.includes(j))p+=number(0,320,who,21);
+        a+=group(px,0,1,p);
+      });
+      passes.forEach(j=>{
+        const sx=x(j),ex=x(j+1);
+        if(j===pausedAt){
+          a+=envelope(sx,229,.86,-6)+line('M'+(sx-25)+' 251q25 22 50 0',ink,4);
+        }else if(j===5){
+          a+=arrow(425,252,425,197)+envelope(421,203,.78,9)+spark(372,142,cream)+spark(464,94,cream,.75);
+        }else{
+          a+=line('M'+sx+' 253q37-123 74 0',ink,3,'none','3 6')+
+             line('M'+(ex-12)+' 241l12 13 5-16',ink,3.5)+envelope((sx+ex)/2,197,.81,-12);
+        }
+      });
+      if(done)a+=dot(423,151,19,'#52ae72',ink,3)+line('M413 151l7 8 12-16',cream,4);
+      positions.forEach((j,idx)=>{
+        const who=idx+1;
+        const pose=who===m?'':passes.includes(j)?'jump':passes.includes(j-1)?'pull':'';
+        a+=player(who,x(j),331,pose,.92,who===m);
+      });
+      const assignments=passes.slice().reverse().map(j=>sequence[j]+' 号'+(j===5?'投信':'传给 '+sequence[j+1]+' 号'));
+      let text=done?'两人各接力三次，信已送达。':assignments.join('，')+'。';
+      if(rear>=0&&rear+n<6)text+=sequence[rear]+' 号传完跑去第 '+(rear+n+1)+' 垫。';
+      if(m)text=m===1?'1 号没松手，信留在起点。':m+' 号没张网，信留在第 '+(pausedAt+1)+' 垫。';
+      const logic=n===6?'六人各守一垫，三封信错开发。第五拍，三对队友同时交接。':
+        n===5?'五人送两封信。1 号放出第二封后穿过队友，去第六垫接第一封。':
+        n===4?'四人送两封信。第二封经过后，1、2 号分别跑到第五、第六垫补位。':
+        '三人送一封信。每人传完一棒，穿过队友去前方补位。';
+      return {a,label:sequence.join(' → '),text,note:m?(m===1?'1 号松手才能发信。大家站到垫子上也不会自动过关。':'上家可以把信兜住，等下家到位再弹。只补这一棒。'):logic};
+    }
+    // RAIL
+    function rail(n,k,m){
+      const lead=332+54*k, offset=354-lead, floor=364;
+      const hill=386+offset, cave=469+offset, gap=710+offset,station=1075+offset;
+      let bg=box(0,0,480,480,'#423e6b');
+      bg+=row(14,i=>{
+        const u=i*58+(offset*.2%58),y=116+(i%4)*22;
+        return line('M'+u+' 0l32 '+y+' 28-'+y+'Z','#383459',1,'#383459')+
+          line('M'+u+' 392l34-'+y+' 27 '+y+'Z','#4e4c7d',1,'#4e4c7d');
+      });
+      bg+=row(32,i=>dot((83*i+127)%480,72+(i*61%232),i%3===1?2:1,'#827baa'));
+      bg+=row(9,i=>{
+        const x=i*138+offset*.45%138-20;
+        const c=['#7fd6c9','#a586df','#749ad8'][i%3];
+        return group(x,365,.8,line('M-26 0l-12-43 14-19 19 38 3-57 17-22 11 23-10 80Z',ink,3,c)+
+          line('M-23-51l9 27M12-84l-5 50',cream,3));
+      });
+      bg+=line('M0 22Q124 69 240 22T480 22','#211f3b',4);
+      bg+=row(4,i=>group(56+121*i,37,1,
+        line('M0 0V25','#211f3b',3)+dot(0,37,22,'#675478')+dot(0,37,11,'#ffe391')+
+        box(-15,21,30,8,'#26263e',3)+box(-10,46,20,5,'#26263e',3)));
+      bg+=box(0,390,480,90,'#2d2e50')+row(15,i=>dot(i*37,430+18*Math.cos(i),17,'#34345c'));
+      let map=box(-490,365,1775,14,'#191e35')+box(-490,364,1775,5,'#9ca8c3');
+      map+=row(49,j=>box(-75+offset+32*j,380,25,11,'#94615b',2,'#202038',2));
+      map+=row(15,j=>group(-88+offset+113*j,396,1,line('M0 85V0l52 58L104 0v85','#1c2035',13)+line('M0 85V0l52 58L104 0v85','#73535c',7)));
+      map+=box(gap-22,364,44,132,'#211e3d')+line('M'+(gap-17)+' 445l8 6 9-6 9 6 8-6','#ff785b',4);
+      map+=group(hill,364,1,line('M-21 0L-16-22-6-31 9-27 20 0Z',ink,3,'#ef8265')+line('M-10-14l7-8 9 4',cream,3));
+      map+=group(cave,0,1,box(-8,-4,128,278,'#242743',5)+
+        line('M10 261V105L91 237V104','#383b5c',13)+box(0,255,104,29,'#bd7351',5,ink,3)+
+        row(5,j=>line('M'+(9+j*19)+' 275l7-11','#ffe397',6))+
+        arrow(52,157,52,223,'#ffdf8e'));
+      map+=group(station,364,1,box(-7,-147,14,147,'#7d4e48',4,ink,3)+flag(0,-134,k===13)+
+        box(-28,-130,56,42,'#ffdb74',6,ink,3)+line('M-13-109H12M3-119l10 10-10 10',ink,5));
+      const jumps=[],duck=[],rolling=[];
+      const wagons=Array.from({length:n},(_,j)=>{
+        const id=j+1, pos=lead-j*54,x=pos+offset;
+        const jump=pos===386||pos===710, low=pos===494||pos===548;
+        (jump?jumps:low?duck:rolling).push(id);
+        return {id,x,y:floor-(jump?(id===m?28:66):0),jump,low};
+      });
+      let actors='';
+      for(let j=1;j<n;j++){
+        const p=wagons[j-1],q=wagons[j];
+        const cable='M'+p.x+' '+(p.y-15)+'Q'+((p.x+q.x)/2)+' '+((p.y+q.y)/2-6)+' '+q.x+' '+(q.y-15);
+        actors+=line(cable,ink,7)+line(cable,'#ffcf79',3);
+      }
+      for(const {id,x,y,jump,low} of wagons){
+        let c=dot(-13,-7,7,ink,'#b7c2da',2)+dot(13,-7,7,ink,'#b7c2da',2);
+        c+=line('M-23-31H23L18-13H-18Z',ink,3,coats[id])+box(-25,-35,50,7,cream,2,ink,2);
+        c+=dot(-12,-22,2,ink)+dot(12,-22,2,ink);
+        if(jump&&id!==m)c+=line('M-12 10V29M0 12V39M12 10V29','#fce093',3);
+        c+=player(id,0,-35,low?'low':jump&&id!==m?'jump':'',.84,m===id);
+        actors+=group(x,y,1,c);
+      }
+      if(m)actors+=spark(wagons[m-1].x+23,330,'#ff846a',1.35);
+      if(k===0)actors+=arrow(337,227,398,227,cream);
+      const actions=[];
+      if(jumps.length)actions.push(jumps.join('、')+' 号跳'+(k>=7?'断轨':'石头'));
+      if(duck.length)actions.push(duck.join('、')+' 号低头');
+      const through=k>6+n;
+      let text=actions.length?actions.join('，')+'。':through?'全车已过断轨，一起滑进终点。':'看自己的车轮，等障碍到车前再跳。';
+      if(m)text=m+' 号没跳过石头，整列刹停。车钩只能横向牵引。';
+      return {a:bg+map+actors,label:k===13?'全员到站':(k>6+n?'安全滑行':n+' 节车厢 · 1 号领车'),text,note:m?'整车退到撞击前的安全位置，再给倒数。只重试这一段，过关需要每节车独立通过。':'每节车都要跳石、低头、越沟。车头可以减速等后车，镜头始终留住车尾。'};
+    }
+    function lengthForRoom(){return level===1?4+2*Math.floor(count/2):names[level].length}
+    function draw(){
+      const n=lengthForRoom();
+      all('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.level===level)));
+      all('[data-count]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.count===count)));
+      if(problem.options.length!==count+1){
+        problem.replaceChildren(new Option('正常配合','0'));
+        for(let i=1;i<=count;i++)problem.add(new Option(i+' 号漏做',String(i)));
+      }
+      problem.value=String(missing);
+      range.max=String(n-1);range.value=String(shot);
+      const stepName=level===1&&shot===n-1?'全部入箱':names[level][shot];
+      range.setAttribute('aria-valuetext',stepName);
+      one('[data-go="-1"]').disabled=shot===0;
+      one('[data-go="1"]').disabled=shot===n-1;
+      one('.cr-rule').textContent=rules[level];
+      one('.cr-stage').textContent=(shot+1)+' / '+n+'　'+stepName;
+      plates.forEach((plate,i)=>{
+        const people=i?count:2, m=i?missing:0;
+        const scene=[sky,mail,rail][level](people,shot,m);
+        plate.querySelector('h2').textContent=people+' 人';
+        plate.querySelector('header span').textContent=scene.label;
+        const svg=plate.querySelector('svg');
+        svg.innerHTML='<g stroke-linejoin="round" stroke-linecap="round">'+scene.a+'</g>';
+        svg.setAttribute('aria-label',people+' 人，'+stepName+'。'+scene.text);
+        const label=plate.querySelector('output');
+        label.textContent=scene.text;
+        label.classList.toggle('cr-error',!!m);
+        if(i)one('.cr-note').textContent=scene.note;
+      });
+    }
+    function failureStep(){
+      if(level===0)return crews(count).some(g=>g[0]===missing)?1:2;
+      if(level===1)return Math.max(0,missing-2);
+      return missing;
+    }
+    function seek(n){shot=Math.max(0,Math.min(lengthForRoom()-1,n));missing=0;draw()}
+    all('[data-level]').forEach(b=>b.addEventListener('click',()=>{level=+b.dataset.level;seek(defaults[level])}));
+    all('[data-count]').forEach(b=>b.addEventListener('click',()=>{count=+b.dataset.count;seek(shot)}));
+    all('[data-go]').forEach(b=>b.addEventListener('click',()=>seek(shot+(+b.dataset.go))));
+    range.addEventListener('input',()=>{shot=range.valueAsNumber;missing=0;draw()});
+    problem.addEventListener('change',()=>{missing=Number(problem.value);if(missing)shot=failureStep();draw()});
+    draw();
+  })();
+  </script>
+</div>
+  <noscript>请在浏览器中启用 JavaScript 以切换分镜。</noscript>
+</main>
+</body>
+</html>

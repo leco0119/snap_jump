@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人力电梯 · 咔嗒一起跳</title>
+  <style>
+    :root{
+      --background:#fffefa;--foreground:#22314a;--destructive:#b42334;
+      --viz-series-1:#3799ed;--viz-series-2:#ff9139;--viz-series-3:#44c88c;
+      --yellow:#ffce45;--green:#20845a;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f4e5;color:var(--foreground);
+      font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+    main{max-width:790px;margin:auto;padding:clamp(12px,3vw,28px)}
+    .intro{margin-bottom:18px}
+    .intro span{font-size:14px;font-weight:700;letter-spacing:.08em;color:#226556}
+    h1{font-size:clamp(24px,5vw,32px);line-height:1.3;margin:6px 0}
+    h2{font-size:18px;margin:0}
+    p{font-size:15px;line-height:1.65;color:#41536a;margin:0}
+    main>div{background:var(--background);border:2px solid var(--foreground);border-radius:20px;
+      padding:clamp(12px,2.5vw,22px);box-shadow:0 4px var(--foreground)}
+    .viz-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+    .text-small{font-size:14px;color:#42566e}
+    .btn{color:inherit;cursor:pointer;background:var(--background);border:1px solid #9aa8af;
+      border-radius:10px;min-height:40px;min-width:40px;padding:6px 11px;font:inherit;font-weight:650}
+    .btn:hover:enabled{background:#f9f2d4;border-color:var(--foreground)}
+    .btn[aria-pressed="true"],.btn[aria-pressed="true"]:hover{background:var(--yellow);
+      border-color:var(--foreground);box-shadow:0 2px var(--foreground)}
+    .btn:disabled{cursor:default;opacity:.45}
+    :focus-visible{outline:3px solid #1d6eaa;outline-offset:3px}
+    svg{height:auto}
+    #snap-lift {
+      --sky: var(--viz-series-1);
+      --apricot: var(--viz-series-2);
+      --a: color-mix(in srgb, var(--sky) 76%,var(--foreground));
+      --b: color-mix(in srgb, var(--apricot) 77%,var(--foreground));
+      --edge: color-mix(in srgb,var(--foreground) 56%,var(--background));
+      --ink: color-mix(in srgb,var(--foreground) 83%,var(--background));
+      --rule: color-mix(in srgb,var(--foreground) 18%,var(--background));
+      --face: color-mix(in srgb,var(--foreground) 6%,var(--background));
+      --signal: color-mix(in srgb,var(--yellow) 78%,var(--foreground));
+      display:grid;gap:12px;
+    }
+    #snap-lift .lift-device-pair {display:block; width:100%; overflow:visible; stroke-linejoin:round; stroke-linecap:round}
+    #snap-lift .lift-drawing {width:100%;max-width:612px; margin:auto; min-width:0}
+    #snap-lift .lift-labels {display:flex;gap:8px 18px;justify-content:center;align-items:center;flex-wrap:wrap}
+    #snap-lift .lift-dot {display:inline-block; width:.82em;height:.82em;margin-right:.38em;vertical-align:-.02em}
+    #snap-lift .lift-under {text-align:center;line-height:1.5;min-height:1.5em}
+    #snap-lift [data-on]{display:none}
+    #snap-lift[data-scene="1"] [data-on~="1"],
+    #snap-lift[data-scene="2"] [data-on~="2"],
+    #snap-lift[data-scene="3"] [data-on~="3"],
+    #snap-lift[data-scene="4"] [data-on~="4"] {display:inline}
+    #snap-lift .lift-path {stroke-width:3.5;stroke-dasharray:2 8;fill:none}
+    #snap-lift .lift-rail {stroke:var(--ink);stroke-width:2.5;fill:var(--ink)}
+    #snap-lift .lift-bright {stroke:var(--signal);stroke-width:3;fill:none}
+    #snap-lift .lift-cue {stroke:currentColor;stroke-width:3.5;fill:none}
+    .lift-under{font-weight:650;padding:12px 16px;background:#e7f5ee;border-radius:12px}
+  </style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <span>咔嗒一起跳 · 早期交互草图</span>
+    <h1>人力电梯</h1>
+    <p>依次查看四幕，试想怎样借肩跳起、移动屏幕和接回队友。早期方案探索过搬动设备来拼接地图，后续改为每人手持一台设备、共享同一视野。</p>
+  </header>
+<div id="snap-lift" lang="zh-CN" data-scene="1">
+  <div class="viz-controls" role="group" aria-label="关卡分镜">
+    <button class="btn" type="button" data-shot="1" aria-pressed="true">1 合屏</button>
+    <button class="btn" type="button" data-shot="2" aria-pressed="false">2 搭肩</button>
+    <button class="btn" type="button" data-shot="3" aria-pressed="false">3 搬屏</button>
+    <button class="btn" type="button" data-shot="4" aria-pressed="false">4 到站</button>
+  </div>
+  <div class="lift-drawing">
+    <svg class="lift-device-pair" role="img" aria-label="蓝色小机器人从左屏进入右屏，橙色搭档在拉环下等它。" viewBox="0 0 564 286" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <g id="sl-shell">
+          <rect x="0" y="3" width="278" height="278" rx="25" fill="var(--rule)" stroke="var(--edge)"/>
+          <rect width="278" height="278" rx="25" fill="var(--face)" stroke="var(--edge)" stroke-width="1.4"/>
+          <path d="M109 8h60" stroke="currentColor" stroke-width="4"/>
+          <rect x="17" y="17" width="244" height="244" rx="12" fill="var(--background)"/>
+          <rect x="17" y="17" width="244" height="244" rx="12" fill="currentColor" fill-opacity=".11" stroke="var(--rule)"/>
+          <g fill="var(--edge)"><circle cx="30" cy="9" r="2"/><circle cx="38" cy="9" r="2"/><circle cx="46" cy="9" r="2"/></g>
+          <g fill="var(--background)" stroke="var(--rule)" stroke-width="2">
+            <rect x="32" y="45" width="47" height="44" rx="17"/><rect x="199" y="45" width="47" height="44" rx="17"/>
+          </g>
+          <g stroke="var(--rule)" stroke-width="2" fill="none">
+            <path d="M55 47v40m-21-20h43m145-20v40m-21-20h43"/>
+            <path d="M40 227h198M49 237h180"/>
+          </g>
+          <path d="M113 270h52" stroke="var(--edge)" stroke-width="2.5"/>
+        </g>
+        <g id="sl-blue" stroke="var(--ink)" stroke-width="2.5">
+          <path d="M-8-9v8h-4m20-8v8h4" fill="none" stroke-width="4"/>
+          <path d="M-16-19l-5 4m37-4 5 4" stroke-width="4"/>
+          <path d="M-17-21a17 17 0 0 1 34 0v6q0 8-8 8H-9q-8 0-8-8Z" fill="var(--sky)"/>
+          <rect x="-10" y="-27" width="22" height="13" rx="6.5" fill="var(--ink)" stroke="none"/>
+          <path d="M-2-22v3m8-3v3" stroke="var(--background)" stroke-width="3"/>
+          <path d="M-11-29q2-4 7-5" fill="none" stroke="var(--background)"/>
+        </g>
+        <g id="sl-orange" stroke="var(--ink)" stroke-width="2.5">
+          <path d="M-9-9v8h-4m22-8v8h4" fill="none" stroke-width="4"/>
+          <path d="M-17-20l-5-3m39 3 5-3" stroke-width="4"/>
+          <rect x="-18" y="-38" width="36" height="31" rx="6" fill="var(--apricot)"/>
+          <rect x="-12" y="-27" width="23" height="13" rx="5" fill="var(--ink)" stroke="none"/>
+          <path d="M-5-22v3m9-3v3" stroke="var(--background)" stroke-width="3"/>
+          <path d="M-10-33h5" stroke="var(--background)" stroke-width="2.5"/>
+        </g>
+        <g id="sl-flash" fill="none" stroke="var(--signal)" stroke-width="3.8">
+          <path d="M-29 1l-7-1m65 1 7-1m-60-12-5-6m53 6 5-6"/>
+        </g>
+        <g id="sl-floor">
+          <path class="lift-rail" d="M18 209h77v9H18zm165 0h77v9h-77z"/>
+          <path d="M27 213h36m147 0h36" stroke="var(--face)" stroke-width="2"/>
+        </g>
+        <g id="sl-gate">
+          <path d="M0 205v-41q0-12 12-12h11v53" fill="var(--rule)" stroke="var(--edge)" stroke-width="2"/>
+          <path d="M7 160v42" stroke="var(--background)" stroke-width="4"/>
+        </g>
+      </defs>
+      <g id="sl-stage" transform="translate(4 2)">
+        <g id="sl-station">
+          <use href="#sl-shell" color="var(--sky)"/>
+          <path d="M19 122h240v11H19Z" class="lift-rail"/>
+          <path d="M29 128h35m139 0h43" stroke="var(--face)" stroke-width="2"/>
+          <path d="M37 116V43" stroke="var(--ink)" stroke-width="4"/>
+          <path d="M38 44H82L71 57l11 13H38Z" fill="var(--yellow)" stroke="var(--ink)" stroke-width="2.4"/>
+          <path d="M50 56l5 5 8-9" fill="none" stroke="var(--ink)" stroke-width="3"/>
+          <path d="M29 120q8-12 16 0" fill="var(--ink)" stroke="var(--ink)" stroke-width="3"/>
+          <path d="M96 21h86" stroke="var(--edge)" stroke-width="7" data-on="1 2"/>
+          <path d="M96 22v8m86-8v8" stroke="var(--signal)" stroke-width="6" data-on="3 4"/>
+          <path d="M18 209h242v9H18Z" class="lift-rail"/>
+          <path d="M34 213h56m111 0h39" stroke="var(--face)" stroke-width="2"/>
+          <g data-on="1 2"><use href="#sl-gate" transform="translate(236 0)"/></g>
+          <path d="M257 140v65" stroke="var(--edge)" stroke-width="6" data-on="3 4"/>
+          <g data-on="1">
+            <use href="#sl-blue" x="96" y="208"/>
+            <path d="M129 189H231" class="lift-path" stroke="var(--a)"/>
+            <path d="M224 182l9 7-9 7" class="lift-cue" color="var(--a)"/>
+          </g>
+          <g data-on="4">
+            <use href="#sl-blue" x="93" y="121"/><use href="#sl-orange" x="152" y="121"/>
+            <use href="#sl-flash" transform="translate(119 71) scale(.86)"/>
+            <path d="M106 56l9 8 17-19" fill="none" stroke="var(--green)" stroke-width="5"/>
+          </g>
+        </g>
+        <g id="sl-car" transform="translate(278 0)">
+          <use href="#sl-shell" color="var(--apricot)"/>
+          <g fill="none" stroke="var(--rule)" stroke-width="5">
+            <path d="M36 101v39m201-39v94"/><path d="M61 101v39m151-39v94" stroke-dasharray="1 10"/>
+          </g>
+          <path d="M117 23h44v12h-44z" fill="var(--ink)"/>
+          <g stroke="var(--ink)" stroke-width="4">
+            <path d="M139 34v37" data-on="1"/><path d="M139 34v56" data-on="2 3 4"/>
+          </g>
+          <g data-on="1">
+            <circle cx="139" cy="83" r="12" fill="none" stroke="var(--ink)" stroke-width="8"/>
+            <circle cx="139" cy="83" r="12" fill="none" stroke="var(--yellow)" stroke-width="4"/>
+            <use href="#sl-flash" transform="translate(139 84) scale(.84)"/>
+          </g>
+          <g data-on="2 3 4">
+            <circle cx="139" cy="101" r="12" fill="none" stroke="var(--ink)" stroke-width="8"/>
+            <circle cx="139" cy="101" r="12" fill="none" stroke="var(--green)" stroke-width="4"/>
+            <path d="M126 29h26" stroke="var(--green)" stroke-width="4"/>
+          </g>
+          <use href="#sl-floor"/>
+          <g data-on="1 2">
+            <use href="#sl-gate" transform="translate(42 0) scale(-1 1)"/>
+            <path d="M96 207h86v10H96Z" fill="var(--edge)" stroke="var(--ink)" stroke-width="2"/>
+            <path d="M104 213h70" stroke="var(--yellow)" stroke-dasharray="6 7" stroke-width="4"/>
+            <use href="#sl-orange" x="139" y="208"/>
+          </g>
+          <path d="M21 144v61" stroke="var(--edge)" stroke-width="6" data-on="3 4"/>
+          <g data-on="1">
+            <path d="M43 189h56" class="lift-path" stroke="var(--a)"/>
+            <path d="M93 182l9 7-9 7" class="lift-cue" color="var(--a)"/>
+          </g>
+          <g data-on="2">
+            <path d="M66 196Q59 112 107 128" class="lift-path" stroke="var(--a)"/>
+            <path d="M102 119l7 10-11 3" class="lift-cue" color="var(--a)"/>
+            <use href="#sl-blue" x="139" y="161"/>
+            <path d="M155 141q7-18-7-30" fill="none" stroke="var(--ink)" stroke-width="4"/>
+            <use href="#sl-flash" x="139" y="100"/>
+          </g>
+          <g data-on="3 4">
+            <path d="M94 210v11m90-11v11" stroke="var(--signal)" stroke-width="6"/>
+          </g>
+          <g data-on="3">
+            <use href="#sl-blue" x="66" y="208"/><use href="#sl-orange" x="211" y="208"/>
+            <path d="M139 157v98m0 46v40" stroke="var(--edge)" class="lift-path"/>
+            <path d="M128 332l11 12 11-12" color="var(--ink)" class="lift-cue"/>
+          </g>
+        </g>
+        <g data-on="3">
+          <rect x="282" y="281" width="271" height="271" rx="24" fill="none" stroke="var(--rule)" stroke-dasharray="8 8" stroke-width="3"/>
+          <rect x="301" y="300" width="232" height="232" rx="12" fill="var(--face)"/>
+          <path d="M394 290h50" stroke="var(--apricot)" stroke-width="5"/>
+          <path d="M420 391V230Q420 138 325 138H304" fill="none" stroke="var(--b)" stroke-width="6" stroke-dasharray="9 13"/>
+          <path d="M321 120l-20 18 20 18" fill="none" stroke="var(--b)" stroke-width="6"/>
+          <rect x="406" y="403" width="28" height="28" rx="5" fill="var(--apricot)"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+  <div class="lift-labels text-small">
+    <span><span class="lift-dot" style="background:var(--sky);border-radius:50%"></span>蓝机控圆仔</span>
+    <span><span class="lift-dot" style="background:var(--apricot);border-radius:2px"></span>橙机控方仔</span>
+  </div>
+  <div class="lift-under" aria-live="polite">圆仔穿过下层通道，去橙屏找方仔。</div>
+  <script>
+    (()=>{
+      const root=document.getElementById('snap-lift');
+      const svg=root.querySelector('.lift-device-pair');
+      const area=root.querySelector('.lift-drawing');
+      const station=root.querySelector('#sl-station');
+      const car=root.querySelector('#sl-car');
+      const stage=root.querySelector('#sl-stage');
+      const buttons=Array.from(root.querySelectorAll('[data-shot]'));
+      const detail=root.querySelector('.lift-under');
+      const actions=[
+        '圆仔穿过下层通道，去橙屏找方仔。',
+        '方仔站稳，圆仔踩着它跳起，拉下解锁环。',
+        '两人留在橙屏。把整块橙屏移到蓝屏上方，舱门对齐。',
+        '两人从舱底落到蓝屏二楼，一起碰到终点旗。'
+      ];
+      const labels=[
+        '蓝机与橙机左右拼接，终点在蓝机上层。圆仔向右跑，方仔在拉环下等待。',
+        '两个角色都在右边的橙机，圆仔借方仔的肩膀够到金环。左手玩家仍用蓝机控制圆仔。',
+        '橙机从右边移到蓝机正上方，两个角色随橙机移动。底部舱门连通蓝机顶层。',
+        '橙机在上、蓝机在下，两个角色都已到达蓝机上层的终点旗。'
+      ];
+      function layout(){
+        const shot=Number(root.dataset.scene);
+        const side=shot<3, width=area.clientWidth;
+        if(!width) return;
+        const w=shot===4?286:564, h=side?286:565;
+        const scale=Math.min(width/w,side?1.12:0.81);
+        svg.setAttribute('viewBox',[0,0,width,Math.ceil(h*scale)].join(' '));
+        stage.setAttribute('transform','translate('+((width-w*scale)/2+4*scale)+' '+(2*scale)+') scale('+scale+')');
+        station.setAttribute('transform',side?'translate(0 0)':'translate(0 278)');
+        car.setAttribute('transform',side?'translate(278 0)':'translate(0 0)');
+      }
+      function show(n){
+        if(!Number.isInteger(n)||n<1||n>4) n=1;
+        root.dataset.scene=String(n);
+        for(const button of buttons)button.setAttribute('aria-pressed',String(Number(button.dataset.shot)===n));
+        detail.textContent=actions[n-1];
+        svg.setAttribute('aria-label',labels[n-1]);
+        layout();
+      }
+      for(const button of buttons)button.addEventListener('click',()=>show(Number(button.dataset.shot)));
+      show(1);
+      new ResizeObserver(layout).observe(area);
+    })();
+  </script>
+</div>
+  <noscript>请在浏览器中启用 JavaScript 以切换分镜。</noscript>
+</main>
+</body>
+</html>

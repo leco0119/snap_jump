@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>三人同屏，镜头跟谁走？ · 咔嗒一起跳</title>
+  <style>
+    :root{
+      --background:#fffefa;--foreground:#22314a;--destructive:#b42334;
+      --viz-series-1:#3799ed;--viz-series-2:#ff9139;--viz-series-3:#44c88c;
+      --yellow:#ffce45;--green:#20845a;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f4e5;color:var(--foreground);
+      font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+    main{max-width:790px;margin:auto;padding:clamp(12px,3vw,28px)}
+    .intro{margin-bottom:18px}
+    .intro span{font-size:14px;font-weight:700;letter-spacing:.08em;color:#226556}
+    h1{font-size:clamp(24px,5vw,32px);line-height:1.3;margin:6px 0}
+    h2{font-size:18px;margin:0}
+    p{font-size:15px;line-height:1.65;color:#41536a;margin:0}
+    main>div{background:var(--background);border:2px solid var(--foreground);border-radius:20px;
+      padding:clamp(12px,2.5vw,22px);box-shadow:0 4px var(--foreground)}
+    .viz-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+    .text-small{font-size:14px;color:#42566e}
+    .btn{color:inherit;cursor:pointer;background:var(--background);border:1px solid #9aa8af;
+      border-radius:10px;min-height:40px;min-width:40px;padding:6px 11px;font:inherit;font-weight:650}
+    .btn:hover:enabled{background:#f9f2d4;border-color:var(--foreground)}
+    .btn[aria-pressed="true"],.btn[aria-pressed="true"]:hover{background:var(--yellow);
+      border-color:var(--foreground);box-shadow:0 2px var(--foreground)}
+    .btn:disabled{cursor:default;opacity:.45}
+    :focus-visible{outline:3px solid #1d6eaa;outline-offset:3px}
+    svg{height:auto}
+    #team-frame {
+      --bluep:var(--viz-series-1);--amberp:var(--viz-series-2);--mintp:var(--viz-series-3);
+      --frame:color-mix(in srgb,var(--bluep) 58%,var(--foreground));
+      --solid:color-mix(in srgb,var(--foreground) 80%,var(--background));
+      --slab:color-mix(in srgb,var(--foreground) 56%,var(--background));
+      --stone:color-mix(in srgb,var(--foreground) 14%,var(--background));
+      --air:color-mix(in srgb,var(--bluep) 6%,var(--background));
+      --alarm:color-mix(in srgb,var(--amberp) 82%,var(--foreground));
+      display:grid;gap:10px;
+    }
+    #team-frame .tf-wrap{width:100%;max-width:490px;min-width:0;margin:auto}
+    #team-frame .tf-world{display:block;width:100%;stroke-linecap:round;stroke-linejoin:round}
+    #team-frame .tf-cue {text-align:center;line-height:1.5}
+    #team-frame .tf-key {display:flex;align-items:center;justify-content:center;gap:6px 16px;flex-wrap:wrap}
+    #team-frame .tf-icon {display:inline-block;vertical-align:-2px;width:1em;height:1em;box-sizing:border-box;margin-right:.4em}
+    #team-frame [data-at]{display:none}
+    #team-frame[data-scene="1"] [data-at~="1"],#team-frame[data-scene="2"] [data-at~="2"],
+    #team-frame[data-scene="3"] [data-at~="3"],#team-frame[data-scene="4"] [data-at~="4"]{display:inline}
+    .tf-cue{font-weight:650;padding:12px 16px;background:#e7f5ee;border-radius:12px}
+  </style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <span>咔嗒一起跳 · 早期交互草图</span>
+    <h1>三人同屏，镜头跟谁走？</h1>
+    <p>依次选择四个场景，观察蓝框怎样等队尾、跟随全队移动。当前试玩版只实现了横向卷动，放梯和向上卷动是后续设想。</p>
+  </header>
+<div id="team-frame" data-scene="1" lang="zh-CN">
+  <div role="group" aria-label="共享镜头示意" class="viz-controls">
+    <button type="button" class="btn" data-shot="1" aria-pressed="true">1 等人</button>
+    <button type="button" class="btn" data-shot="2" aria-pressed="false">2 向右</button>
+    <button type="button" class="btn" data-shot="3" aria-pressed="false">3 放梯</button>
+    <button type="button" class="btn" data-shot="4" aria-pressed="false">4 向上</button>
+  </div>
+  <div class="tf-wrap">
+    <svg class="tf-world" xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 740 688" aria-label="大地图下方有三个玩家，蓝框是所有设备看到的同一个正方形画面。">
+      <defs>
+        <pattern id="tf-bricks" width="78" height="46" patternUnits="userSpaceOnUse">
+          <path d="M0 0H78M0 23H78M20 0V23M59 23V46" fill="none" stroke="var(--stone)" stroke-width="1.5"/>
+        </pattern>
+        <pattern id="tf-dots" width="23" height="23" patternUnits="userSpaceOnUse">
+          <circle cx="4" cy="4" r="1.7" fill="var(--stone)"/>
+        </pattern>
+        <g id="tf-wide">
+          <path d="M0 0h316v23H0z" fill="var(--stone)"/>
+          <path d="M0 0h316v12H0z" fill="var(--solid)"/>
+          <path d="M12 6h27m230 0h32" stroke="var(--background)" stroke-width="3"/>
+        </g>
+        <g id="tf-ladder" stroke-width="6" stroke="var(--slab)" fill="none">
+          <path d="M0 0v169m43 0V0M0 21H43M0 45H43M0 69H43M0 93H43M0 117H43M0 141H43"/>
+        </g>
+        <g id="tf-kit" fill="none" stroke="var(--solid)" stroke-width="6">
+          <path d="M-10-11v9h-4m24-9v9h4M-18-22l-7 5m43-5 7 5"/>
+          <path d="M-8-26H8" stroke-width="16"/>
+          <path d="M-6-28v4M6-28v4" stroke="var(--background)" stroke-width="4"/>
+        </g>
+        <g id="tf-one">
+          <path d="M-20-24a20 20 0 0 1 40 0v8q0 7-8 7h-24q-8 0-8-7Z" stroke="var(--solid)" stroke-width="3" fill="var(--bluep)"/>
+          <use href="#tf-kit"/>
+        </g>
+        <g id="tf-two">
+          <rect x="-21" y="-46" width="42" height="37" rx="7" fill="var(--amberp)" stroke="var(--solid)" stroke-width="3"/>
+          <use href="#tf-kit"/>
+        </g>
+        <g id="tf-three">
+          <path d="M-22-32 0-50 22-32v18q0 5-6 5h-32q-6 0-6-5Z" stroke="var(--solid)" stroke-width="3" fill="var(--mintp)"/>
+          <use href="#tf-kit"/>
+        </g>
+        <g id="tf-hold">
+          <path d="M0-53V53" stroke="var(--alarm)" stroke-width="11"/>
+          <circle r="18" fill="var(--alarm)" stroke="var(--background)" stroke-width="3"/>
+          <path d="M-5-6V6M5-6V6" stroke="var(--background)" stroke-width="4"/>
+        </g>
+        <g id="tf-way" stroke="var(--frame)" stroke-width="7" fill="none">
+          <path d="M0 0h118M98-18l21 18-21 18"/>
+        </g>
+        <g id="tf-lamp">
+          <path d="M0 0V-75a34 34 0 0 1 68 0V0Z" fill="var(--background)" stroke="var(--stone)" stroke-width="5"/>
+          <path d="M34-108V0M0-65H68" stroke="var(--stone)" stroke-width="5"/>
+        </g>
+      </defs>
+      <g id="tf-art">
+        <rect x="12" y="12" width="716" height="664" rx="9" fill="var(--air)"/>
+        <rect x="12" y="12" width="716" height="664" rx="9" fill="url(#tf-dots)"/>
+        <g fill="var(--stone)">
+          <path d="M12 12h190v167h83v174h45v61H12Z"/>
+          <path d="M12 412h310v18H12Z"/>
+        </g>
+        <path d="M12 12h190v167h83v174h45v61H12Z" fill="url(#tf-bricks)"/>
+        <use href="#tf-lamp" x="60" y="357"/><use href="#tf-lamp" x="171" y="357"/>
+        <use href="#tf-lamp" x="77" y="570"/><use href="#tf-lamp" x="211" y="570"/>
+        <path fill="var(--stone)" d="M12 610h716v66H12Z"/>
+        <path fill="url(#tf-bricks)" d="M12 610h716v66H12Z"/>
+        <path d="M12 610h716v12H12Z" fill="var(--solid)"/>
+        <path d="M319 135h178v20H319Z" fill="var(--stone)"/>
+        <path d="M319 135h178v12H319Z" fill="var(--solid)"/>
+        <path d="M365 132V48" stroke="var(--solid)" stroke-width="7"/>
+        <path d="M365 49h69l-15 19 15 18h-69Z" fill="var(--yellow)" stroke="var(--solid)" stroke-width="3"/>
+        <path d="M381 66l7 8 14-15" stroke="var(--solid)" stroke-width="4" fill="none"/>
+        <path d="M346 133h38" stroke="var(--solid)" stroke-width="8"/>
+        <use href="#tf-ladder" x="610" y="263"/>
+        <use href="#tf-wide" x="412" y="262"/>
+        <g data-at="3 4">
+          <use href="#tf-ladder" x="448" y="435"/>
+          <path d="M448 435h43" stroke="var(--mintp)" stroke-width="8"/>
+        </g>
+        <use href="#tf-wide" x="412" y="424"/>
+        <path d="M518 423h65" stroke="var(--slab)" stroke-width="9"/>
+        <rect x="523" y="406" width="55" height="14" rx="4" fill="var(--mintp)" stroke="var(--solid)" stroke-width="3" data-at="1 2"/>
+        <path d="M523 417h55" stroke="var(--mintp)" stroke-width="9" data-at="3 4"/>
+        <path d="M454 449h33" stroke="var(--slab)" stroke-width="8" data-at="1 2"/>
+        <path d="M462 426h10" stroke="var(--mintp)" stroke-width="5"/>
+        <g data-at="1">
+          <use href="#tf-one" x="72" y="608"/><use href="#tf-three" x="279" y="608"/><use href="#tf-two" x="446" y="608"/>
+          <path d="M109 583h81m-13-12 14 12-14 12" stroke="var(--frame)" stroke-dasharray="3 9" stroke-width="5" fill="none"/>
+        </g>
+        <g data-at="2">
+          <use href="#tf-one" x="320" y="608"/><use href="#tf-three" x="465" y="608"/><use href="#tf-two" x="628" y="608"/>
+          <use href="#tf-way" x="314" y="508"/>
+        </g>
+        <g data-at="3">
+          <use href="#tf-one" x="468" y="608"/><use href="#tf-three" x="550" y="411"/><use href="#tf-two" x="632" y="260"/>
+          <path d="M409 558v-74m-12 13 12-14 12 14" stroke="var(--frame)" stroke-width="5" fill="none" stroke-dasharray="3 9"/>
+        </g>
+        <g data-at="4">
+          <use href="#tf-one" x="467" y="422"/><use href="#tf-three" x="550" y="411"/><use href="#tf-two" x="535" y="260"/>
+          <use href="#tf-way" transform="translate(358 348) rotate(-90)"/>
+        </g>
+        <path id="tf-shade" d="M0 0H740V688H0Z M20 188h480v480H20Z" fill="var(--background)" fill-opacity=".78" fill-rule="evenodd"/>
+        <g id="tf-camera" transform="translate(20 188)">
+          <rect width="480" height="480" fill="none" stroke="var(--frame)" stroke-width="4"/>
+          <path d="M0 32V0h32m416 0h32v32m0 416v32h-32m-416 0H0v-32" stroke-width="9" stroke="var(--frame)" fill="none"/>
+          <use href="#tf-hold" y="385" data-at="1"/>
+          <g transform="translate(232 480)" data-at="3">
+            <path d="M-53 0H53" stroke="var(--alarm)" stroke-width="11"/>
+            <circle r="18" fill="var(--alarm)" stroke="var(--background)" stroke-width="3"/>
+            <path d="M-5-6V6M5-6V6" stroke="var(--background)" stroke-width="4"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+  <div class="tf-key text-small">
+    <span><span class="tf-icon" style="border:2px solid var(--frame)"></span>三台共用的画面</span>
+    <span><span class="tf-icon" style="background:var(--stone)"></span>屏幕外的地图</span>
+  </div>
+  <div class="tf-cue" aria-live="polite">蓝色队员还在左边缘，镜头先停下。</div>
+  <script>
+    (()=>{
+      const root=document.getElementById('team-frame');
+      const svg=root.querySelector('svg');
+      const shade=root.querySelector('#tf-shade'), frame=root.querySelector('#tf-camera');
+      const cue=root.querySelector('.tf-cue'), buttons=[...root.querySelectorAll('[data-shot]')];
+      const scenes=[
+        [20,188,'蓝色队员还在左边缘，镜头先停下。'],
+        [236,188,'蓝色队员跟上，三台同时向右展开地图。'],
+        [236,188,'小蓝还在底层，小绿踩住开关放下梯子。'],
+        [236,12,'蓝色队员爬上来，全队看见楼上的终点旗。']
+      ];
+      function choose(n){
+        if(!Number.isInteger(n)||n<1||n>scenes.length)n=1;
+        const [x,y,text]=scenes[n-1];
+        root.dataset.scene=String(n);
+        for(const b of buttons)b.setAttribute('aria-pressed',String(Number(b.dataset.shot)===n));
+        shade.setAttribute('d','M0 0H740V688H0Z M'+x+' '+y+'h480v480h-480Z');
+        frame.setAttribute('transform','translate('+x+' '+y+')');
+        cue.textContent=text;
+        svg.setAttribute('aria-label','三位玩家看到同一个方框里的地图。'+text);
+      }
+      for(const b of buttons)b.addEventListener('click',()=>choose(Number(b.dataset.shot)));
+      choose(1);
+    })();
+  </script>
+</div>
+  <noscript>请在浏览器中启用 JavaScript 以切换分镜。</noscript>
+</main>
+</body>
+</html>
