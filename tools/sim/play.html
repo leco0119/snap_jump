@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>咔嗒一起跳 · 初遇草原</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#202f4a;--paper:#fffcf2;--gold:#ffce4f;--mint:#82e6bf;--muted:#56647a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle,#e4dcbf 1.3px,transparent 1.5px) 0 0/21px 21px,#f6f0db;color:var(--ink);font:15px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;user-select:none}
+main{width:min(922px,96vw);padding:20px 0 25px}
+header,.brand,nav,.row,.stage,.controls,.switch,.meter,.step{display:flex;align-items:center}
+header,.row{justify-content:space-between}
+header{margin-bottom:18px;gap:8px}
+.brand{gap:10px}
+h1,h2,p{margin:0}
+h1{font-size:28px;font-weight:1000;letter-spacing:1px;line-height:1.3}
+.brand small{font:800 12px/1.2 system-ui;letter-spacing:1px;color:var(--muted);padding-left:12px;border-left:2px solid #c8c3ac}
+button{font:inherit;font-weight:bold;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:12px;padding:6px 13px;cursor:pointer;box-shadow:0 3px var(--ink);touch-action:none;transition:background-color .12s}
+button:hover{background:#fff0b6}
+button:focus-visible,canvas:focus-visible{outline:3px solid #167cb5;outline-offset:4px}
+button:active,.down{box-shadow:none;transform:translateY(3px);background:var(--gold)}
+nav,.switch,.controls{gap:10px}
+nav button{display:flex;align-items:center;gap:7px;font-size:14px}
+svg{vertical-align:middle}
+nav svg,.meter svg,.step svg,.controls svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5}
+kbd{font:700 13px/1.4 system-ui;border:1px solid #c0bba6;border-bottom-width:2px;padding:0 5px;border-radius:5px;background:#fffdf6}
+.stage{align-items:stretch;gap:20px}
+.game{width:min(56%,508px);flex-shrink:0;display:flex;flex-direction:column;gap:14px}
+.shell{border:3px solid var(--ink);padding:10px;background:#344768;box-shadow:0 5px var(--ink),inset 0 2px #ffffff45;border-radius:27px}
+.screen{overflow:hidden;position:relative;border-radius:15px;outline:2px solid var(--ink)}
+canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer;touch-action:manipulation;background:#91dfeb}
+.notice{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#1a2a42a3;font-weight:bold;color:white;font-size:21px;gap:12px}
+.notice[hidden],button[hidden]{display:none}
+.notice button{background:var(--gold);font-size:16px}
+.controls{margin-top:auto;padding:0 3px}
+.controls button{flex:1;height:49px;display:flex;align-items:center;justify-content:center;gap:10px}
+.controls button:last-child{flex:1.35;background:var(--gold)}
+.controls button:last-child.down{background:#f9b540}
+aside{flex:1;display:flex;flex-direction:column;padding:23px 25px;min-width:0;background:var(--paper);border:3px solid var(--ink);border-radius:24px;box-shadow:0 5px var(--ink)}
+.world{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:bold;color:var(--muted)}
+.world strong{color:var(--ink);font-size:16px;letter-spacing:1px}
+#levels{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:9px 0 2px}
+#levels button{position:relative;padding:4px 0;border-radius:10px;font:850 16px/1.45 system-ui}
+#levels button.done{background:#c5f2dc}
+#levels button[aria-pressed=true],#next{background:var(--gold)}
+#levels button:hover,#next:hover{background:#ffe293}
+#levels .done::after{content:"✓";font:bold 13px/1 system-ui;position:absolute;right:6px;top:9px;color:#135443}
+.chapter{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:14px 0 10px}
+h2{font-size:clamp(23px,2.4vw,28px);font-weight:900;line-height:1.35;letter-spacing:.3px}
+#mechanism{font-size:13px;font-weight:bold;white-space:nowrap;color:#2a6254}
+#mechanism.alert{color:#b03a22}
+.meter{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.step{background:#f0eddc;gap:4px;padding:9px 8px;border-radius:12px;font-weight:800;font-size:14px;white-space:nowrap}
+.step svg{width:17px;height:17px}
+.step.complete{background:#b3f1d2;color:#155641}
+.step b{font:900 15px system-ui;margin-left:auto}
+.row{font-weight:800;margin:16px 0 8px}
+.row small,footer{color:var(--muted);font-weight:500;font-size:13px}
+#counts{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+#counts button{padding:5px 3px;font:850 18px/1.45 system-ui}
+#counts button[aria-pressed=true]{background:var(--gold)}
+#seats{gap:7px;min-height:58px;margin-bottom:14px}
+#seats button{position:relative;flex:1;max-width:50px;min-width:0;height:60px;border:2px solid transparent;box-shadow:none;background:transparent;padding:0;display:grid;place-items:center}
+#seats button[aria-pressed=true]{border-color:var(--ink);background:#ffeba6;box-shadow:0 3px var(--ink)}
+#seats button:hover{background:#ffeba6}
+.badge{position:relative;font:900 14px/17px system-ui;width:30px;height:33px;border:2px solid var(--ink);background:var(--coat);border-radius:13px 13px 7px 7px}
+.badge::after{content:"";position:absolute;bottom:1px;left:2px;height:11px;width:22px;background:radial-gradient(ellipse 1.5px 3px at 30% 50%,white 96%,transparent),radial-gradient(ellipse 1.5px 3px at 70% 50%,white 96%,transparent),var(--ink);border-radius:6px}
+#seats small{font-size:12px;line-height:1.25;white-space:nowrap;color:var(--muted)}
+#seats .placed small{color:#12674a}
+#seats .done::after{content:'✓';font:900 12px/16px system-ui;position:absolute;background:var(--mint);border:1.5px solid var(--ink);border-radius:99px;top:0;right:-2px;width:16px;height:16px}
+.hint{margin-top:auto;min-height:113px;border:2px solid var(--ink);border-radius:14px;background:#def5e8;padding:13px 15px;display:flex;flex-direction:column;justify-content:center}
+.hint b{font-size:16px}
+.hint>div{display:flex;justify-content:space-between;align-items:center;gap:3px}
+.hint button{padding:2px 4px;border:0;border-radius:5px;box-shadow:none;color:#37675c;background:#ffffff88;font-size:12px;white-space:nowrap}
+.hint button:hover{background:white}
+.hint p{font-size:14px;line-height:1.7;margin-top:5px}
+.hint.won{background:#ffea9b}
+footer{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+footer b{color:var(--ink)}
+@media(max-width:920px){main{width:min(96vw,840px)}.stage{gap:13px}.game{width:55%}aside{padding:16px}.row{margin:14px 0 8px}.hint{padding:10px;min-height:108px}.step{padding:8px;gap:4px;font-size:13px}#seats{gap:1px;margin-bottom:10px}}
+@media(max-width:760px){main{width:min(95vw,506px);padding-top:9px}.stage{flex-direction:column;gap:19px}.game{width:100%}header{margin-bottom:12px}.brand{gap:4px}.brand small,nav kbd{display:none}h1{font-size:21px}nav{gap:6px}nav button{padding:5px 9px;gap:4px}.brand svg{width:34px}.shell{padding:7px}aside{padding:15px}.controls button{font-size:14px;gap:5px;padding:3px}.chapter{margin:10px 0 8px}h2{font-size:22px}footer{display:grid;gap:3px}.row{margin:13px 0 7px}#seats{gap:6px}.hint{min-height:84px}}
+@media(max-height:710px) and (min-width:880px){main{padding:7px 0 8px;width:850px}.game{width:460px}header{margin-bottom:10px}aside{padding:14px 21px}.row{margin:14px 0 7px}.hint{min-height:98px}footer{margin-top:13px}}
+@media(max-height:625px) and (min-width:761px){
+ main{width:min(96vw,810px);padding:5px 0 8px}
+ .game{width:clamp(335px,100vh - 144px,440px);gap:10px}
+ .controls button{height:40px;gap:6px;padding:2px 5px}
+ .brand svg{height:37px;width:41px}
+ h1{font-size:23px}header{margin:0 0 10px}
+ aside{padding:12px 17px}
+ .row{margin:10px 0 6px}
+ .step{padding:6px 8px}
+ .chapter{margin:9px 0 7px}h2{font-size:22px}
+ #levels{margin-top:6px}#levels button{padding:3px 0}#levels .done::after{top:8px}
+ #seats{margin-bottom:8px}
+ .hint{padding:7px 11px;min-height:84px}
+ .hint p{line-height:1.4}
+ footer{margin-top:11px}
+}
+@media(max-width:855px){.step svg{display:none}.step{padding:7px 9px}.step b{font-size:14px}}
+@media(max-width:400px){.step{padding:6px}.world{font-size:12px}.brand svg{display:none}#levels .done::after{right:3px}.chapter h2{font-size:20px}.controls kbd{font-size:11px}}
+@media(max-height:595px) and (min-width:761px){
+ .world strong{font-size:15px}.row{margin:9px 0 5px}.hint b{font-size:15px}.hint p{font-size:13px}
+ main{padding:4px 0 6px}footer{margin-top:11px}.game{width:clamp(335px,100vh - 149px,440px)}
+ #counts button{padding:3px 0}#seats button{height:56px}#seats{min-height:56px}
+}
+#audio{padding:7px 10px}
+@media(max-width:460px){#audio{padding:6px 3px}nav{gap:5px}nav button{padding:6px}nav #reset svg,nav #pause svg,.brand svg{display:none}}
+.notice.retry{inset:10% 9% auto;background:var(--ink);border:2px solid #fff7da;box-shadow:0 3px 0 #202f4a55;border-radius:14px;padding:11px 5px;color:#fff7da;font-size:clamp(14px,1.7vw,18px)}
+.hint.fail{background:#ffe0c9}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">
+ <svg viewBox="0 0 54 46" width="53" height="46" aria-hidden="true" stroke="#202f4a" stroke-width="3">
+  <g transform="rotate(-10 16 26)"><rect x="3" y="13" width="29" height="29" rx="9" fill="#56bcff"/><rect x="7" y="25" width="21" height="10" rx="5" fill="#202f4a"/><path d="M13 28v4m9-4v4" stroke="#fff"/></g>
+  <g transform="rotate(12 36 16)"><rect x="23" y="3" width="27" height="26" rx="8" fill="#ffce4f"/><rect x="27" y="13" width="19" height="10" rx="5" fill="#202f4a"/><path d="M33 16v4m7-4v4" stroke="#fff"/></g>
+ </svg>
+ <h1>咔嗒一起跳</h1><small>MOSAICO · 电脑试玩</small></div>
+ <nav>
+ <button id="audio" title="关闭音效" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path id="waves" d="M17 8q3 4 0 8m3-11q5 7 0 14"/></svg></button>
+ <button id="pause"><svg viewBox="0 0 24 24"><path id="pauseIcon" d="M8 5v14m8-14v14"/></svg><span>暂停</span><kbd>P</kbd></button>
+ <button id="next" hidden><span>下一关</span><kbd>Enter</kbd></button>
+ <button id="reset"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>重开<kbd>R</kbd></button>
+ </nav>
+</header>
+<div class="stage">
+ <section class="game">
+ <div class="shell"><div class="screen">
+ <canvas id="screen" width="480" height="480" aria-label="初遇草原游戏画面，可以点击角色切换"></canvas>
+ <div id="overlay" class="notice"><span>正在进入草原…</span><button id="resume" hidden>继续游戏</button></div>
+ </div></div>
+ <div class="controls">
+  <button data-mask="1" aria-label="向左走"><svg viewBox="0 0 24 24"><path d="M20 12H4l7-7m-7 7 7 7"/></svg>向左 <kbd>A</kbd></button>
+  <button data-mask="2" aria-label="向右走"><svg viewBox="0 0 24 24"><path d="M4 12h16l-7-7m7 7-7 7"/></svg>向右 <kbd>D</kbd></button>
+  <button data-mask="4" aria-label="跳跃"><svg viewBox="0 0 24 24"><path d="M12 17V3l-6 6m6-6 6 6M5 21h14"/></svg>跳跃 <kbd>空格</kbd></button>
+ </div>
+ </section>
+ <aside>
+ <div class="world"><strong>初遇草原</strong><span id="progress">2 人组 · 已过 0 / 4 关</span></div>
+ <div id="levels" role="group" aria-label="选择关卡，点击当前关可重开"></div>
+ <div class="chapter"><h2>等我一下</h2><span id="mechanism"></span></div>
+ <div class="meter">
+  <div class="step" id="pressure"><svg viewBox="0 0 24 24"><path/></svg><span>窄沟</span><b>0/2</b></div>
+  <div class="step" id="relay"><svg viewBox="0 0 24 24"><path/></svg><span>风铃</span><b>0/2</b></div>
+  <div class="step" id="goal"><svg viewBox="0 0 24 24"><path d="M5 21V4c5-5 9 4 15 0v10c-6 4-10-5-15 0"/></svg><span>终点</span><b>0/2</b></div>
+ </div>
+ <div class="row">队伍人数<small>更换人数会重开本关</small></div>
+ <div class="switch" id="counts" aria-label="选择人数"></div>
+ <div class="row"><span id="active">操控 1 号</span><small><kbd>Tab</kbd> 换人　或按数字键</small></div>
+ <div class="switch" id="seats" aria-label="选择角色"></div>
+ <div class="hint" aria-live="polite"><div><b id="task">跳过两道水沟</b><button id="guide" aria-pressed="true">隐藏提示</button></div><p id="tip">按住 D 向右跑，在第一道沟前按空格跳。</p></div>
+ </aside>
+</div>
+<footer><span><b>单人试玩</b>　也可以用 ← → 移动，↑ 跳。点击小人即可换人。</span><span id="second"><b>同键盘协作</b>　J / L 移动，I 跳跃</span></footer>
+</main>
+<script>
+'use strict';
+// The web page is an input adapter. All game pixels come from the native Host.
+const $ = s => document.querySelector(s);
+const canvas = $('#screen'), ctx = canvas.getContext('2d',{alpha:false});
+const coats = ['#56bcff','#ff994c','#89dc71','#ff8fa8','#bc9aff','#3aded0'];
+const chapters=['等我一下','最后一个怎么办？','先别松脚','风车开门'];
+const controls = [...document.querySelectorAll('[data-mask]')];
+const keys = new Map(), touches = new Map();
+const countBits = value => (value>>>0).toString(2).split('1').length-1;
+const has = (mask,i) => !!(mask & (1<<i));
+const seatMask = (i,mask) => 32+8*i+mask;
+const order = {KeyA:1,ArrowLeft:1,KeyD:2,ArrowRight:2,KeyW:4,Space:4,ArrowUp:4};
+const buddy = {KeyJ:1,KeyL:2,KeyI:4};
+let state=null, active=0, count=2, sending=Promise.resolve(), pending=0, revision=0, guide=true;
+function label(node,text){ if(node.textContent!==text) node.textContent=text }
+// Brief non-musical feedback on changes reported by the Host. The browser
+// audio context is only unlocked by interaction with the game.
+let audio=null, audible=true;
+function unlockAudio(){
+  if(!audible||!window.AudioContext)return;
+  if(!audio)audio=new AudioContext();
+  if(audio.state==='suspended')audio.resume().catch(()=>{});
+}
+window.addEventListener('pointerdown',unlockAudio);
+window.addEventListener('keydown',unlockAudio);
+$('#audio').onclick=()=>{
+  audible=!audible;
+  $('#audio').setAttribute('aria-pressed',String(audible));
+  $('#audio').title=audible?'关闭音效':'开启音效';
+  $('#waves').setAttribute('d',audible?'M17 8q3 4 0 8m3-11q5 7 0 14':'M17 9l6 6m0-6-6 6');
+  if(audible)unlockAudio();
+  else if(audio)audio.suspend().catch(()=>{});
+};
+function tone(start,end,length,volume,delay=0){
+  const now=audio.currentTime+delay;
+  const oscillator=audio.createOscillator(),gain=audio.createGain();
+  oscillator.frequency.setValueAtTime(start,now);
+  oscillator.frequency.exponentialRampToValueAtTime(end,now+length);
+  gain.gain.setValueAtTime(.00001,now);
+  gain.gain.linearRampToValueAtTime(volume,now+.005);
+  gain.gain.exponentialRampToValueAtTime(.00001,now+length);
+  oscillator.connect(gain).connect(audio.destination);
+  oscillator.start(now);oscillator.stop(now+length);
+}
+function effects(s){
+  if(!audible||audio?.state!=='running'||!state||state.level!==s.level||
+     state.count!==s.count||s.tick<state.tick||state.phase!=='playing')return;
+  if(s.bells&~state.bells){
+    for(let i=0;i<s.count;i++)if((s.bells&~state.bells)&(1<<i)){
+      const f=830+83*i;
+      tone(f,f,.65,.062);tone(f*2.43,f*2.43,.18,.023);
+    }
+  }else if(s.wet&~state.wet){
+    tone(350,98,.25,.07);tone(610,205,.12,.035,.06);
+  }else if(s.falling&&!state.falling){
+    tone(250,65,.24,.064);
+  }else if(s.phase==='won'||(s.lift&&!state.lift)){
+    tone(1780,482,.09,.054);tone(740,225,.16,.085,.075);
+  }else if(s.players.some((p,i)=>p.vy<0&&state.players[i].vy>=0)){
+    tone(300,840,.15,.042);
+  }else if((s.plate&~state.plate)||(s.far&~state.far)){
+    tone(460,160,.12,.056);
+  }
+}
+function offline(){
+  $('#overlay').classList.remove('retry');
+  $('#overlay').hidden=false; $('#resume').hidden=true;
+  label($('#overlay span'),'正在重新连接模拟器…');
+}
+function send(codes){
+  ++pending; ++revision;
+  const body=JSON.stringify({actions:codes.map(code=>({code}))});
+  sending=sending.then(async()=>{
+    const response=await fetch('/api/v1/input',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
+    if(!response.ok)throw Error('Input failed');
+  }).catch(offline).finally(()=>{--pending});
+}
+function release(){
+  keys.clear(); touches.clear();
+  for(const button of controls)button.classList.remove('down');
+  return Array.from({length:count},(_,i)=>seatMask(i,0));
+}
+function restart(action,n=count){
+  release(); active=0; count=n;
+  send([action]);
+}
+function advance(){
+  if(state?.phase==='won'&&!pending)restart(85);
+}
+function togglePause(){
+  if(state && !state.retry && state.phase!=='won')send([...release(),3]);
+}
+function select(i){
+  if(state?.retry||i<0||i>=count||i===active||state?.phase==='won')return;
+  active=i; send([...release(),20+i]);
+}
+function pushKeys(){
+  if(state?.retry){release();return}
+  let a=0,b=0;
+  for(const code of keys.keys()){
+    a|=order[code]||0; b|=buddy[code]||0;
+  }
+  for(const v of touches.values())a|=v;
+  for(const el of controls)el.classList.toggle('down',!!(a & Number(el.dataset.mask)));
+  send([seatMask(active,a),seatMask((active+1)%count,b)]);
+}
+function buildSeats(n){
+  $('#seats').replaceChildren();
+  for(let i=0;i<n;i++){
+    const el=document.createElement('button');
+    el.style.setProperty('--coat',coats[i]);
+    el.setAttribute('aria-label','操控 '+(i+1)+' 号');
+    el.innerHTML='<span class="badge">'+(i+1)+'</span><small></small>';
+    el.onclick=()=>select(i);
+    $('#seats').append(el);
+  }
+}
+chapters.forEach((name,i)=>{
+  const el=document.createElement('button');
+  el.textContent='1-'+(i+1);
+  el.title='1-'+(i+1)+' '+name+' · 从头开始';
+  el.onclick=()=>restart(81+i);
+  $('#levels').append(el);
+});
+for(let n=2;n<=6;n++){
+  const el=document.createElement('button');
+  el.textContent=n; el.setAttribute('aria-label',n+' 人');
+  el.onclick=()=>{if(n!==count)restart(10+n,n)};
+  $('#counts').append(el);
+}
+$('#pause').onclick=$('#resume').onclick=togglePause;
+$('#reset').onclick=()=>restart(4);
+$('#next').onclick=advance;
+$('#guide').onclick=()=>{
+  guide=!guide;
+  $('#guide').setAttribute('aria-pressed',String(guide));
+  label($('#guide'),guide?'隐藏提示':'显示提示');
+  if(state)show(state);
+};
+for(const el of controls){
+  el.onpointerdown=e=>{
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId,Number(el.dataset.mask));pushKeys();
+  };
+  el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{
+    if(touches.delete(e.pointerId))pushKeys();
+  };
+  el.oncontextmenu=e=>e.preventDefault();
+}
+canvas.onclick=e=>{
+  if(!state)return;
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*480/rect.width+state.camera;
+  const y=(e.clientY-rect.top)*480/rect.height;
+  let best=33,which=-1;
+  state.players.forEach((p,i)=>{
+    const d=Math.hypot(x-p.x,y-(p.y-26));
+    if(d<best){best=d;which=i}
+  });
+  select(which);
+};
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey)return;
+  const k=e.code;
+  if((k==='Enter'||k==='NumpadEnter')&&state?.phase==='won'){
+    e.preventDefault();
+    if(!e.repeat)advance();
+    return;
+  }
+  if(!(order[k]||buddy[k]||/^(Digit|Numpad)[1-6]$/.test(k)||['Tab','KeyR','KeyP','Escape'].includes(k)))return;
+  e.preventDefault();
+  if(e.repeat)return;
+  if(k==='KeyR')restart(4);
+  else if(k==='KeyP'||k==='Escape')togglePause();
+  else if(k==='Tab')select((active+(e.shiftKey?-1:1)+count)%count);
+  else if(order[k]||buddy[k]){keys.set(k,true);pushKeys()}
+  else select(Number(k.slice(-1))-1);
+});
+window.addEventListener('keyup',e=>{if(keys.delete(e.code))pushKeys()});
+function stopMoving(){if(keys.size||touches.size)send(release())}
+window.addEventListener('blur',stopMoving);
+window.addEventListener('pagehide',stopMoving);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMoving()});
+// Seat numbers and hints refer to the latest complete snapshot from the game.
+const [AIR,GROUND,SHOULDER,STAIR,LAND,BRIDGE,HIGH]=[0,1,2,3,4,5,6];
+function foremost(s,include,sign=1){
+  let best=-1;
+  s.players.forEach((p,i)=>{
+    if(include(p,i)&&(best<0||sign*(p.x-s.players[best].x)>0))best=i;
+  });
+  return best;
+}
+function direct(s,i,action){
+  return (i>=0&&s.active!==i?'按 '+(i+1)+' 换人，':'')+action;
+}
+function goalAdvice(s){
+  const team=s.players;
+  const next=foremost(s,(_,i)=>!has(s.ready,i));
+  if(next<0)return ['到齐啦！','松开方向键，等队友站稳。'];
+  const first=foremost(s,()=>true);
+  const closer=team[first].x-team[next].x;
+  if(has(s.ready,first)&&team[first].x<s.exit+194&&closer<=32*countBits(s.ready)+4){
+    return ['给后面的人腾地方',direct(s,first,'按住 D 一直走到终点最右边，再换后面的队友。')];
+  }
+  return ['一起去旗子下',direct(s,next,'按住 D 走过格子线，尽量靠右停。再逐个换人，谁在前面谁先走。')];
+}
+function streamAdvice(s){
+  const id=s.active, p=s.players[id];
+  const tail=foremost(s,()=>true,-1);
+  const lead=foremost(s,()=>true);
+  if(s.players[lead].x-s.players[tail].x>=430){
+    // Move the front of a tight queue first. The last player cannot push teammates.
+    let move=tail;
+    for(let k=0;k<s.count;k++){
+      const x=s.players[move].x;
+      const next=foremost(s,o=>o.x>x&&o.x<=x+33);
+      if(next<0)break;
+      move=next;
+    }
+    if(id!==move)return ['等等队尾的 '+(tail+1)+' 号',direct(s,move,'先带队伍里落后的人往右跑。小人推不动，想换位置可以跳过去。')];
+  }
+  if(countBits(s.bells)===s.count)return goalAdvice(s);
+  if(has(s.bells,id)){
+    const next=foremost(s,(_,i)=>!has(s.bells,i));
+    return ['风铃亮了！',direct(s,next,'亲自跑跳过两道沟。前面的人先向右走，给队友留落脚的地方。')];
+  }
+  const first=!has(s.crossed,id);
+  const start=first?145:460, end=first?204:515;
+  if(p.floor===SHOULDER)return ['这次要自己跳','从帽子上下来。每个人都要自己从岸边起跳，在对岸落地。'];
+  if(p.floor===AIR)return ['往右跳过'+(first?'窄沟':'宽沟'),'按住 D 不要松，落到对岸再停。'];
+  if(p.x>(first?265:595))return ['回去补一次起跳','自己从沟的左岸起跳，稳稳落到对面。被队友驮过去不算哦。'];
+  if(p.x>=start&&p.x<=end)return [first?'现在跳！':'跳过去，点亮风铃！','按住 D，同时按空格。跳过水面再松手。'];
+  return first?['第一跳，跨过窄沟','按住 D 向右跑，快到水边时按空格。按 Tab 换人，每个人都要自己跳。']:
+    ['第二跳，跑上短坡','按住 D 跑上斜坡，靠近坡顶边缘再按空格。跳过第二道沟，点亮自己的风铃。'];
+}
+function wallAdvice(s){
+  const n=s.count, team=s.players;
+  if(s.unlocked){
+    const last=foremost(s,p=>p.x<222);
+    if(last<0)return goalAdvice(s);
+    return team[last].floor===STAIR?
+      ['再跳一次，上高台',direct(s,last,'按住 D 再跳到长板。如果被挡住，先挪开最右边的队友。')]:
+      ['矮阶锁住了！',direct(s,last,'在墙脚跳上黄色台阶，落稳后按住 D 再跳上去。')];
+  }
+  if(s.lift||s.charge||countBits(s.plate)>=n-1)return ['灯亮齐了，停一下','松开方向键，让大家在长板上站稳。矮阶升起来就能接最后一人。'];
+  const top=foremost(s,p=>p.floor===LAND,-1);
+  if(top>=0&&team[top].x<421-30*(countBits(s.plate)-1)&&team[top].x<438){
+    return ['先给后面的人让位置',direct(s,top,'沿长板走到右边尽头，松开 D 站稳。每人点亮一盏灯。')];
+  }
+  const base=team.findIndex((_,i)=>has(s.bases,i));
+  if(base<0){
+    const front=foremost(s,p=>p.floor!==LAND&&p.floor!==SHOULDER);
+    return ['先到墙脚搭肩',direct(s,front,'按住 D 到右边墙脚，松开方向键。等队友跳上帽子。')];
+  }
+  const rider=team.findIndex(p=>p.support===base);
+  if(rider>=0)return ['踩稳了，往右跳！',direct(s,rider,'按住 D，再按空格跳到长板。走到板子最右边再停。')];
+  const next=foremost(s,(p,i)=>i!==base&&p.floor!==LAND);
+  return ['借 '+(base+1)+' 号的肩膀',direct(s,next,'向右靠紧队友，按空格跳上帽子。站稳后，向右再跳一次。')];
+}
+function climbAdvice(s,need){
+  const team=s.players;
+  const top=foremost(s,p=>p.floor===HIGH);
+  const slots=countBits(s.plate);
+  if(top>=0&&slots<need&&team[top].x>115+(slots-1)*30){
+    return ['高台上往左挪一挪',direct(s,top,'按住 A 走到高台左端停下，给下一个人留位置。')];
+  }
+  const rider=team.findIndex((p,i)=>p.floor===SHOULDER&&p.x>=136&&!has(s.plate,i));
+  if(rider>=0)return ['再跳一下，穿过木板',direct(s,rider,'松开方向键，长按空格向上跳。落到高台上就能点灯。')];
+  const base=foremost(s,p=>p.floor===GROUND&&p.x<=210);
+  if(base<0||team[base].x<153)return ['先搭一座人梯',direct(s,base,'走到左岸的黄色标记上就松开 D，站稳托住队友。再往前会落水。')];
+  const next=foremost(s,(p,i)=>i!==base&&!has(s.plate,i)&&p.x<=210);
+  return ['送 '+need+' 人上高台',direct(s,next,'靠紧 '+(base+1)+' 号，起跳后轻点 D，松开落到帽子上。站稳再原地跳上木板。')];
+}
+function bridgeAdvice(s){
+  const n=s.count, high=s.level===4, team=s.players;
+  const need=Math.floor(n/2), away=n-need;
+  const near=countBits(s.plate), far=countBits(s.far);
+  const rider=foremost(s,(p,i)=>p.floor===SHOULDER&&has(s.plate,i)&&!team.some(o=>o.support===i));
+  if(!high && !s.unlocked && far>=away){
+    return ['右板已撑桥','右板上的队友松开方向键，站稳后出口就会打开。左岸的队友可以过桥了。'];
+  }
+  if(s.unlocked){
+    const left=foremost(s,p=>p.x<336);
+    const next=high?foremost(s,(p,i)=>has(s.crew,i)&&!has(s.upper,i)&&
+      (p.support<0||!has(s.crew,p.support)||has(s.upper,p.support))):left;
+    if(next>=0){
+      if(far<away){
+        if(!high && s.bridge)return ['左板还在撑桥','左板先别松脚。让右岸队友补齐右板，左边的人再过桥。'];
+        const guard=foremost(s,(p,i)=>p.x>452&&!has(s.far,i),-1);
+        return ['右板少了 '+(away-far)+' 人',direct(s,guard,'守桥的队友先回右板，等桥面恢复后再走。')];
+      }
+      if(high)return ['右板别松脚！',direct(s,next,'上组沿上桥往右走到风车旁。等上组全到对岸，守桥的人再离开右板。')];
+      if(rider>=0)return ['搭肩也算重量',direct(s,rider,'你也压着左板。现在右板已满，可以从队友头顶向右过桥。')];
+      const blocked=foremost(s,o=>o.x>=336&&o.x<=390&&o.floor===LAND,-1);
+      if(blocked>=0&&far>away){
+        return ['给桥上队友让路',direct(s,blocked,'按住 D 跳过守板人，继续往右走。留够 '+away+' 人在右板上。')];
+      }
+      return ['现在由右板撑桥',direct(s,next,'向右过桥，挨到守板人就按住 D 跳过去。所有人到岸前，右板不能少人。')];
+    }
+    if(high){
+      const lower=foremost(s,(_,i)=>!has(s.upper|s.ready,i));
+      if(lower>=0)return ['上组过河了',direct(s,lower,'现在可以离开右板，走到终点最右边，再让上组从风车旁落下。')];
+    }
+    return goalAdvice(s);
+  }
+  if(high&&team.filter(o=>o.x>=336).length>away)return ['右边多了一位','重新分组后再试。按 R 从本关起点重开。'];
+  if(high&&near>need)return ['高台上多了一位','让高台最左边的队友按住 A 向左跳下来，改走下桥。'];
+  if(near<need&&high)return climbAdvice(s,need);
+  const crossing=foremost(s,(p,i)=>!has(s.plate|s.far,i)&&(p.floor===BRIDGE||p.x>210&&p.x<350));
+  const crowd=foremost(s,p=>p.x<=210&&p.floor===GROUND);
+  const back=foremost(s,(p,i)=>p.x<=210&&!has(s.plate,i)&&p.floor!==SHOULDER);
+  // Leave room for one more body, without telling the lead player to
+  // keep walking off the edge once the bridge is live.
+  const line=team.map((_,i)=>i).filter(i=>team[i].floor===GROUND&&team[i].x<=210)
+    .sort((a,b)=>team[b].x-team[a].x);
+  const mover=line.find((i,j)=>team[i].x<112+30*(need-j));
+  if(!high && team.filter(p=>p.x>=336).length>=away){
+    const next=foremost(s,(p,i)=>p.x>=336&&!has(s.far,i));
+    return ['右板再站 '+(away-far)+' 人',direct(s,next,'站到右边的木板上。右板满勾就能撑桥，左边不用补人。')];
+  }
+  if(near<need){
+    return ['左板要站 '+need+' 人',direct(s,mover??back,'走到左板上就松开 D，等队友靠紧。桥还没伸出来，走过岸边会落水。')];
+  }
+  if(far>=away)return ['两边到齐了！','松开方向键，等两岸都站稳，再由右板接手。'];
+  if(!s.bridge)return ['桥断了','先回到踏板上，等人数补齐后再过桥。'];
+  const front=foremost(s,(_,i)=>has(s.far,i),-1);
+  if(front>=0&&team[front].x<438-30*(far-1)){
+    return ['右板上靠右站',direct(s,front,'走到右板最右边再松手。给后面的队友留位置。')];
+  }
+  if(crossing>=0)return ['过桥，压住右板',direct(s,crossing,'按住 D 走到右板尽头。先别离开，等另一边亮齐。')];
+  if(!high&&near===need){
+    if(rider>=0)return ['搭肩也算重量',direct(s,back,'先补一人到左板。现在重量刚好，乘客一跳，桥就会断。')];
+    if(mover!==undefined&&has(s.plate,mover))return ['刚好够，先别上桥',direct(s,mover,'轻点 D 往右挪，给队友留出位置。脚一离板，桥就断了。')];
+    return ['现在离板，桥就断了',direct(s,back,'向右靠紧队友，踩上左板。等板上多站一人，最前面的人就能安全过桥。')];
+  }
+  if(!high&&rider>=0)return ['让乘客先过桥',direct(s,rider,'从队友头顶向右走到对岸。下面的人先别动，离板会把乘客一起带走。')];
+  return [high?'下组过桥压右板':'最前面的人过桥',direct(s,crowd,'按住 D 走到右板尽头停稳。'+(high?'高台上的人先等一等。':'后面的人跟上补空位。'))];
+}
+function advice(s){
+  if(s.retry)return ['有人落水，全队重来','回到 1-'+s.level+' 起点，已通过的其他小关会保留。'];
+  if(s.falling)return ['桥断了！','守桥的人要站到队友全部过河才能离开。'];
+  if(s.level>=3&&s.players.some(p=>p.floor===AIR&&p.y>342))return ['踩空了！','桥还没铺好就走出岸边，会直接掉进河里。'];
+  if(s.phase==='won'){
+    const finish=s.level===4;
+    const title=finish&&s.cleared===15?'初遇草原，四关全过！':'全员到齐，过关！';
+    return [title,finish?'信封是下一章「云端邮局」的预告。按 Enter 回到第一关。':'按 Enter 进入下一关「'+chapters[s.level]+'」。按 R 可以重玩本关。'];
+  }
+  if(s.phase==='paused')return ['休息一下','按 P 或点击继续游戏，所有人都会从原地接着玩。'];
+  if(!guide)return ['本关目标',[
+    '每个人跳过两道沟，点亮风铃。有人落水，全队重来。',
+    '所有人一起翻过高墙，到右侧的旗子下集合。',
+    '左右任一块板满勾就能撑桥。右板站稳开门，落水全队重来。',
+    '高台撑下桥，右板撑上桥。守桥人要等队友到对岸。'
+  ][s.level-1]];
+  return s.level===1?streamAdvice(s):s.level===2?wallAdvice(s):bridgeAdvice(s);
+}
+function seatState(s,p,i){
+  if(has(s.wet,i))return '落水';
+  if(has(s.ready,i))return '终点';
+  if(p.floor===SHOULDER)return has(s.plate|s.far,i)?'已计重':'搭肩';
+  if(p.floor===AIR)return p.vy<0?'起跳':'下落';
+  if(s.level===1){
+    if(has(s.bells,i))return '响铃';
+    if(has(s.crossed,i))return '过沟';
+  }else if(s.level===2){
+    if(has(s.plate,i))return '长板';
+    if(has(s.bases,i))return '墙脚';
+    if(p.floor===STAIR)return '矮阶';
+    if(p.floor===LAND)return '墙上';
+  }else{
+    if(p.floor===HIGH)return s.unlocked?'上桥':'高台';
+    if(has(s.plate,i))return '左板';
+    if(has(s.far,i))return '右板';
+    if(p.floor===BRIDGE)return s.level===4?'下桥':'桥上';
+    if(p.x>=336)return '右岸';
+  }
+  if(s.players.some(o=>o.support===i))return '托举';
+  return p.vx?'跑动':'待命';
+}
+const symbols={
+  wave:'M2 8q3 4 7 0t6 0t7 0M2 15q3 4 7 0t6 0t7 0',
+  bell:'M5 14V9a7 7 0 0 1 14 0v5l2 3H3zM10 21h4',
+  step:'M3 20v-5h6v-5h6V5h6M3 20h18',
+  plate:'M3 16h18v4H3zM12 3v9l-4-4m4 4 4-4',
+  lock:'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+  bridge:'M3 17V6m18 11V6M3 7q9 8 18 0M2 17h20M9 12v5m6-5v5'
+};
+function meter(id,title,done,total,icon){
+  const el=$(id);
+  const path=el.querySelector('path');
+  if(icon&&path.getAttribute('d')!==symbols[icon])path.setAttribute('d',symbols[icon]);
+  label(el.querySelector('span'),title);
+  label(el.querySelector('b'),done+'/'+total);
+  el.classList.toggle('complete',done>=total);
+}
+function mechanism(s){
+  const n=s.count, locked=s.unlocked;
+  meter('#goal','终点',countBits(s.ready),n);
+  if(s.level===1){
+    meter('#pressure','窄沟',countBits(s.crossed),n,'wave');
+    meter('#relay','风铃',countBits(s.bells),n,'bell');
+    return s.wet?'落水重试':countBits(s.bells)===n?'风铃响齐了':'各自起跳';
+  }
+  if(s.level===2){
+    meter('#pressure',locked?'矮阶':'墙脚',locked?1:Math.min(1,countBits(s.bases)),1,locked?'step':'plate');
+    meter('#relay','长板',locked?n-1:countBits(s.plate),n-1,locked?'lock':'plate');
+    return locked?'矮阶已锁定':s.lift?'矮阶升起中':s.charge?'站稳了':'借肩上墙';
+  }
+  const high=s.level===4, need=Math.floor(n/2);
+  meter('#pressure',high?'高台':'左板',countBits(s.plate),need,'plate');
+  meter('#relay','右板',countBits(s.far),n-need,'plate');
+  if(s.retry)return '本关重来';
+  if(s.falling)return '断桥落水';
+  if(high){
+    if(s.deck&&s.bridge)return '双桥已开';
+    if(s.deck)return '上桥已开';
+    if(s.bridge)return '下桥已开';
+    return locked?'桥已断开':'上台开桥';
+  }
+  if(countBits(s.far)>=n-need)return countBits(s.plate)>=need?'两岸撑桥':'右板撑桥';
+  return s.bridge?'左板撑桥':locked?'桥已断开':'踩板开桥';
+}
+function show(s){
+  effects(s);
+  if(s.retry || (state?.retry&&!s.retry))release();
+  active=s.active; count=s.count; state=s;
+  if($('#seats').children.length!==count)buildSeats(count);
+  const paused=s.phase==='paused', won=s.phase==='won';
+  $('#overlay').classList.toggle('retry',!!s.retry);
+  $('#overlay').hidden=!paused&&!s.retry;
+  $('#resume').hidden=!paused;
+  const lost=s.players.findIndex((_,i)=>has(s.wet,i));
+  label($('#overlay span'),s.retry?(lost+1)+' 号落水 · 全队重来':'已暂停');
+  label($('#pause span'),paused?'继续':'暂停');
+  $('#pauseIcon').setAttribute('d',paused?'M6 4l13 8-13 8z':'M8 5v14m8-14v14');
+  $('#pause').hidden=won; $('#next').hidden=!won;
+  label($('#next span'),s.level===4?'再玩一轮':'下一关');
+  label($('h2'),chapters[s.level-1]);
+  label($('#progress'),count+' 人组 · 已过 '+countBits(s.cleared)+' / 4 关');
+  Array.from($('#levels').children).forEach((el,i)=>{
+    const cleared=has(s.cleared,i);
+    el.setAttribute('aria-pressed',String(s.level===i+1));
+    el.setAttribute('aria-label','1-'+(i+1)+' '+chapters[i]+(cleared?'，已过关':''));
+    el.classList.toggle('done',cleared);
+  });
+  label($('#active'),won?'全员过关':'操控 '+(active+1)+' 号');
+  label($('#second'),'同键盘协作　J / L 移动，I 跳跃，控制 '+((active+1)%count+1)+' 号');
+  for(const el of $('#counts').children)el.setAttribute('aria-pressed',String(Number(el.textContent)===count));
+  Array.from($('#seats').children).forEach((el,i)=>{
+    const status=seatState(s,s.players[i],i);
+    el.setAttribute('aria-pressed',String(!won&&active===i));
+    el.setAttribute('aria-label','操控 '+(i+1)+' 号，'+status);
+    el.classList.toggle('done',has(s.ready,i));
+    el.classList.toggle('placed',has(s.plate|s.far|s.ready|s.bells|s.upper,i));
+    label(el.querySelector('small'),status);
+  });
+  const status=mechanism(s);
+  label($('#mechanism'),won?'过关！':paused?'已暂停':status);
+  $('#mechanism').classList.toggle('alert',!!(s.falling||s.wet));
+  const [title,tip]=advice(s);
+  $('.hint').classList.toggle('won',won);
+  $('.hint').classList.toggle('fail',!!(s.retry||s.falling));
+  $('#guide').hidden=won||paused;
+  label($('#task'),title);label($('#tip'),tip);
+}
+async function frame(){
+  const start=performance.now(),seq=revision;
+  let delay=0;
+  try{
+    if(!document.hidden){
+      const r=await fetch('/api/v1/frame',{cache:'no-store'});
+      const s=JSON.parse(r.headers.get('X-Mosaico-State'));
+      if(!r.ok||s?.game_id!=='snap_jump')throw Error('No simulator');
+      const image=await createImageBitmap(await r.blob());
+      ctx.drawImage(image,0,0);image.close();
+      if(!pending&&revision===seq)show(s);
+    }else delay=200;
+  }catch{offline();delay=750}
+  setTimeout(frame,Math.max(delay,30-(performance.now()-start)));
+}
+frame();
+</script>
+</body>
+</html>
