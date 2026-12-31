@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "rules.h"
+#include "include/factory.h"
+#include "include/freight.h"
 #include <stdlib.h>
 
 enum {
@@ -47,6 +49,8 @@ static void horizontal(sj_game_t *g, unsigned seat, int *delta)
 {
     sj_player_t *p=&g->players[seat];
     int left=UNIT(g->camera+SJ_EDGE), right=UNIT(sj_boundary(g,p));
+    if (g->level==SJ_FACTORY) sj_factory_bounds(g,p,&left,&right);
+    else if (g->level>=SJ_SWITCH) sj_works_room(g)->bounds(g,p,&left,&right);
     if (g->level==SJ_MILL && (p->contact==SJ_DECK || (g->lift && p->y<=UNIT(SJ_HIGH)))
         && p->x>=UNIT(SJ_LEDGE+16)
         && left<UNIT(SJ_LEDGE+16)) left=UNIT(SJ_LEDGE+16);
@@ -63,7 +67,14 @@ static void horizontal(sj_game_t *g, unsigned seat, int *delta)
     if (left>p->x) left=p->x;
     int x=limit(p->x+p->vx+carry,left,right);
     delta[seat]=x-p->x;
-    if (delta[seat]!=p->vx+carry) p->vx=0;
+    /* Rear boots move first uphill. Reaccelerating from rest at every
+     * contact opens artificial gaps in a continuously pushing line. */
+    bool loading=g->level==SJ_FREIGHT && g->works.stage==FR_LOAD;
+    unsigned inward=p->x<UNIT(loading?g->works.x:g->factory.box_x)?SJ_RIGHT:SJ_LEFT;
+    bool braced=(loading || (g->level==SJ_FACTORY && fg_required(g))) &&
+                (p->contact==SJ_GROUND || p->contact==SJ_DECK) &&
+                (p->keys&(SJ_RIGHT|SJ_LEFT))==inward;
+    if (delta[seat]!=p->vx+carry && !braced) p->vx=0;
     p->x=x;
     if (delta[seat]) p->still=0;
     else if (p->still<SETTLE) ++p->still;
@@ -89,6 +100,8 @@ static void rise(sj_game_t *g, unsigned seat)
 static sj_contact_t surface(const sj_game_t *g, const sj_player_t *p, int *y)
 {
     const int x=p->x/SJ_SUB;
+    if (g->level==SJ_FACTORY) return sj_factory_floor(g,p,y);
+    if (g->level>=SJ_SWITCH) return sj_works_room(g)->floor(g,p,y);
     if (g->level==SJ_MEADOW) {
         if (x>SJ_CREEK && x<SJ_BANK) return SJ_AIR;
         if (x>SJ_LEAP && x<SJ_BELL) return SJ_AIR;
@@ -130,20 +143,20 @@ static void descend(sj_game_t *g, unsigned seat)
         p->grace=0;
         return;
     }
-    int ground=UNIT(600), support=-1, prev=p->y;
+    int ground=0, support=-1, prev=p->y;
     sj_contact_t land=surface(g,p,&ground);
-    bool slope=g->level==SJ_MEADOW && p->contact==SJ_GROUND && land==SJ_GROUND;
-    if (land==SJ_AIR || (prev>ground && !slope)) {
-        land=SJ_AIR;
-        ground=UNIT(600);
-    }
+    bool slope=land==SJ_GROUND && ((g->level==SJ_MEADOW && p->contact==SJ_GROUND) ||
+               (g->level>=SJ_FACTORY && (p->contact==SJ_GROUND || prev>ground)));
+    if (g->level==SJ_FACTORY && g->factory.phase<=SJ_EXCHANGE &&
+        land==SJ_STAIR && p->contact==SJ_STAIR) slope=true;
+    if (prev>ground && !slope) land=SJ_AIR;
     for (unsigned j=0; j<g->count; ++j) {
         const sj_player_t *q=&g->players[j];
         if (j==seat || abs(p->x-q->x)>=UNIT(SJ_BODY)) continue;
         int hat=q->y-UNIT(SJ_HAT);
         /* A neighbouring hat at the same height must not steal a rider. */
         bool same_hat=land==SJ_SHOULDER && hat==ground && (int)j==p->support;
-        if (q->y>prev && (hat<ground || same_hat)) {
+        if (q->y>prev && (land==SJ_AIR || hat<ground || same_hat)) {
             land=SJ_SHOULDER;
             ground=hat;
             support=(int)j;
@@ -151,7 +164,7 @@ static void descend(sj_game_t *g, unsigned seat)
     }
     /* Follow a grounded carrier down the grass slope, just like walking. */
     bool riding=support>=0 && support==p->support && g->players[support].contact!=SJ_AIR;
-    if (slope || riding || p->y+p->vy>=ground) {
+    if (slope || riding || (land!=SJ_AIR && p->y+p->vy>=ground)) {
         if (p->contact==SJ_AIR) p->landing=AFTER_LAND;
         p->y=ground;
         p->vy=0;

@@ -171,7 +171,7 @@ def replay(host, codec, count, level):
         check(tested_triple, "missed staggered handoffs")
     audit_coop(trace, count, level, {}, set())
     host.action(85, True)
-    check(host.metadata()["level"] == level % 8 + 1, "next level")
+    check(host.metadata()["level"] == level + 1, "next level")
     print(f"{label} steps={tick} transfers={transfers} stamps={stamps} turn={turn} "
           f"won={won} hash={state['state_hash']}", flush=True)
     return tick, transfers, stamps

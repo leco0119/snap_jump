@@ -210,7 +210,7 @@ static void player(canvas_t c, const sj_game_t *g, unsigned i)
 {
     const sj_player_t *p = &g->players[i];
     unsigned t = g->tick;
-    int x = p->x/SJ_SUB-g->camera, y = p->y/SJ_SUB;
+    int x = p->x/SJ_SUB-g->camera, y = p->y/SJ_SUB-g->factory.camera_y;
     bool airborne = p->contact == SJ_AIR, running = !airborne && p->vx;
     int kick = running ? bob(t/2)*2 : 0;
     int bounce = 0;
@@ -257,16 +257,32 @@ static void cheer(canvas_t c, const sj_game_t *g)
 
 #include "private/mail_view.inc"
 #include "private/mine_view.inc"
+#include "private/factory_view.inc"
+#include "private/works_map.inc"
+#include "private/switch_view.inc"
+#include "private/brake_view.inc"
+#include "private/freight_view.inc"
 
 void sj_paint(const sj_game_t *g, unsigned focus, uint16_t *pixels, size_t stride)
 {
     canvas_t c = {pixels,stride};
-    if (g->level==SJ_MINE) {
+    if (sj_is_mine(g->level)) {
         mine_view(c,g,focus);
         return;
     }
     bool postal=sj_is_mail(g->level);
-    if (postal) mail_view(c,g,focus);
+    fg_force_t force={0,0};
+    if (g->level==SJ_FACTORY) {
+        force=fg_forces(g);
+        factory_view(c,g,force);
+    }
+    else if (g->level==SJ_SWITCH) switch_view(c,g);
+    else if (g->level==SJ_BRAKE) brake_view(c,g);
+    else if (g->level==SJ_FREIGHT) {
+        freight_view(c,g);
+        if (g->works.stage==FR_LOAD) force=(fg_force_t){g->works.held,g->works.done};
+    }
+    else if (postal) mail_view(c,g,focus);
     else {
         landscape(c,g);
         if (g->level==SJ_MEADOW) stream(c,g,focus);
@@ -275,10 +291,13 @@ void sj_paint(const sj_game_t *g, unsigned focus, uint16_t *pixels, size_t strid
             mechanism(c,g);
         } else crossing(c,g);
     }
-    for (unsigned i=g->count; i-- > 0;) {
-        if (i != focus) player(c,g,i);
+    for (unsigned pass=g->count+1;pass-- > 0;) {
+        if (pass && pass-1==focus) continue;
+        unsigned i=pass ? pass-1 : focus;
+        if ((g->level==SJ_FACTORY || (g->level==SJ_FREIGHT && g->works.stage==FR_LOAD))
+            && fg_worker(c,g,i,force)) continue;
+        player(c,g,i);
     }
-    player(c,g,focus);
     if (g->won) {
         cheer(c,g);
         return;
@@ -287,6 +306,17 @@ void sj_paint(const sj_game_t *g, unsigned focus, uint16_t *pixels, size_t strid
         for (unsigned i=0; i<g->count; ++i) {
             if (!((g->falling|g->wet)&(1u<<i))) continue;
             int at=g->players[i].x/SJ_SUB-g->camera;
+            if (g->level>=SJ_FACTORY) {
+                int feet=g->players[i].y/SJ_SUB-g->factory.camera_y;
+                int t=SJ_RETRY-(int)g->retry;
+                for (int j=-2;j<=2;++j) {
+                    int life=19+(j+2)%3*4;
+                    if (t<life) mail_dot(c,at+j*(6+t),feet-6-t*(life-t)/3,
+                                         t<10?4:2,j%2?FG_YELLOW:FG_ORANGE);
+                }
+                paint(c,ART_danger,at-14,feet-90+bob(t/3));
+                continue;
+            }
             if (g->wet&(1u<<i)) {
                 int t=SJ_RETRY-(int)g->retry;
                 for (int j=-2; j<=2; ++j) {
@@ -300,7 +330,12 @@ void sj_paint(const sj_game_t *g, unsigned focus, uint16_t *pixels, size_t strid
     }
     const sj_player_t *p = &g->players[focus];
     int x = p->x/SJ_SUB-g->camera;
-    int y = p->y/SJ_SUB;
+    int y = p->y/SJ_SUB-g->factory.camera_y;
+    if (g->level==SJ_FACTORY) {
+        fg_pose_t pose=fg_worker_pose(&g->factory,p);
+        x-=FG_TORSO*pose.rise/FG_AXIS;
+        y=pose.y/SJ_SUB-g->factory.camera_y+FG_TORSO;
+    }
     /* Leave the space above the riders, parcel and low bars unobstructed. */
     if (postal && (p->contact==SJ_SHOULDER || (g->mail.launched&(1u<<focus)) ||
                    g->mail.returning)) {

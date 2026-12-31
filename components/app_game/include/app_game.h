@@ -24,7 +24,9 @@ enum {
 };
 typedef enum {
     SJ_MEADOW=1, SJ_SHOULDER_ROOM, SJ_RELAY, SJ_MILL,
-    SJ_FIRST_MAIL=5, SJ_MAIL_LINE=6, SJ_MAIL=7, SJ_MAIL_RETURN=8, SJ_MINE=11
+    SJ_FIRST_MAIL=5, SJ_MAIL_LINE=6, SJ_MAIL=7, SJ_MAIL_RETURN=8,
+    SJ_FIRST_RIDE=9, SJ_HEADROOM=10, SJ_MINE=11, SJ_RUNAWAY=12, SJ_FACTORY=13,
+    SJ_SWITCH=14, SJ_BRAKE=15, SJ_FREIGHT=16
 } sj_level_t;
 typedef enum { SJ_AIR, SJ_GROUND, SJ_SHOULDER, SJ_STAIR, SJ_HILL, SJ_BRIDGE, SJ_DECK } sj_contact_t;
 
@@ -56,17 +58,50 @@ typedef struct {
 
 enum {
     SJ_RAIL=345, SJ_LEAD=330, SJ_PITCH=54, SJ_APPROACH=144,
-    SJ_RISE_TICKS=30, SJ_PRIME=6, SJ_CRASH=96, SJ_MINE_SECTIONS=3,
-    SJ_PEDAL_CUE=45, SJ_JUMP_CUE=30, SJ_TAKEOFF=22, SJ_DUCK_RADIUS=8, SJ_RUNOUT=24
+    SJ_RISE_TICKS=30, SJ_PRIME=6, SJ_CRASH=96, SJ_MINE_SECTIONS=3, SJ_HOIST=72,
+    SJ_DUCK_RADIUS=8, SJ_TAKEOFF=22, SJ_LAST_JUMP=8, SJ_RUNOUT=24,
+    /* The beam still needs its pedal through +8. Offer the next tap at +9. */
+    SJ_MINE_CUE=SJ_PITCH-SJ_DUCK_RADIUS-1, SJ_INTRO_BUFFER=9,
+    SJ_CORK_HEIGHT=24, SJ_SMALL_HEIGHT=32, SJ_ROCK_HEIGHT=70,
+    SJ_FAST_PITCH=48, SJ_DESCENT=64, SJ_HOOK_TIME=4*SJ_HZ, SJ_RELAUNCH=72
 };
-typedef enum { SJ_MINE_BEAM, SJ_MINE_ROCK, SJ_MINE_ROOF } sj_obstacle_t;
+typedef enum {
+    SJ_MINE_BEAM, SJ_MINE_ROCK, SJ_MINE_ROOF, SJ_MINE_OPEN, SJ_MINE_CORK, SJ_MINE_GAP,
+    SJ_MINE_LAMP, SJ_MINE_RAMP
+} sj_obstacle_t;
+typedef struct { unsigned length, offset, end; } sj_mine_route_t;
+/* Derived from the current beat and the latched launch. Each field is a seat mask. */
 typedef struct {
-    uint16_t step;   /* Distance from this section's lamp. Zero waits for a new press. */
+    uint8_t boosted, failed, late, missed, early_jump, late_jump, release;
+} sj_mine_feedback_t;
+typedef struct {
+    uint16_t step;   /* Moving ticks since this section's lamp. Zero waits for departure. */
     uint8_t section; /* One-based checkpoint, advanced only after the last car. */
+    bool rotating;   /* Hoist runs once on advance, never on a retry. */
     uint8_t lean[SJ_MAX], press[SJ_MAX], air[SJ_MAX];
     uint8_t source[SJ_MAX], wrong[SJ_MAX]; /* Adjacent seats latched at takeoff. */
     uint8_t beam, rock, roof, blame, depart; /* Start taps not yet sampled. */
+    uint8_t tilted;  /* Hat mask for the practice lamp. */
+    bool swing;      /* Only the very next cart can catch a swinging lamp. */
+    uint8_t hung, hold; /* One-based cart and ticks left while stopped at a broken rail. */
+    bool used, resuming;
 } sj_mine_t;
+
+typedef enum { SJ_LOAD, SJ_EXCHANGE, SJ_HAUL, SJ_ROOF } sj_factory_phase_t;
+typedef struct {
+    int camera_y, box_x, drop, haul; /* Pixel offsets, positive down / right. */
+    int speed_pct, box_fraction;    /* Signed % of push speed and hundredths of a pixel. */
+    unsigned slip_ticks;           /* Continuous shortfall on the ramp, capped at the brake delay. */
+    sj_factory_phase_t phase;
+    unsigned left, right, buttons; /* Seat masks on lifts, slot mask on pedals. */
+} sj_factory_t;
+
+/* Stations in 4-2..4-4. Stage and timer are zero-based (60 Hz).
+ * Team, held and done are seat masks. World coordinates are pixels. */
+typedef struct {
+    unsigned stage, timer, team, held, done, misses, flags;
+    int x, y, travel, speed, direction, target;
+} sj_works_t;
 
 typedef struct {
     sj_player_t players[SJ_MAX];
@@ -79,21 +114,32 @@ typedef struct {
     bool paused, won;
     sj_mail_t mail;
     sj_mine_t mine;
+    sj_factory_t factory;
+    sj_works_t works;
 } sj_game_t;
 
 /* One owner per instance. All calls run on that owner's loop. */
 void sj_start(sj_game_t *game, unsigned count, unsigned level);
 void sj_keys(sj_game_t *game, unsigned seat, unsigned mask);
 bool sj_is_mail(unsigned level);
-unsigned sj_mine_length(unsigned section);
-unsigned sj_mine_end(unsigned count, unsigned section);
-unsigned sj_mine_offset(unsigned count, unsigned section);
-sj_obstacle_t sj_mine_obstacle(unsigned section, unsigned index);
+bool sj_is_mine(unsigned level);
+sj_mine_route_t sj_mine_route(const sj_game_t *game, unsigned section);
+sj_obstacle_t sj_mine_tile(const sj_game_t *game, unsigned section, unsigned index);
+unsigned sj_mine_arrivals(const sj_game_t *game);
+/* Ticks per car length and lead of the visible cue, both in moving ticks.
+ * Only the first ride buffers an additional SJ_INTRO_BUFFER ticks. */
+int sj_mine_interval(const sj_game_t *game, unsigned section);
+int sj_mine_cue(const sj_game_t *game);
+bool sj_mine_lesson_stop(const sj_game_t *game);
+/* Seats stay with their controllers. Positions run from the head (0) to the tail. */
+void sj_mine_arrange(sj_game_t *game, unsigned section);
+unsigned sj_mine_seat(const sj_game_t *game, unsigned position);
 unsigned sj_mine_helpers(const sj_game_t *game, unsigned seat);
 /* Returns the shared cue number and signed ticks until its centre. */
 int sj_mine_beat(const sj_game_t *game, int *due);
 /* Beat within the section is one-based. Hints only: 0 rest, 1 left, 2 right, 3 short, 4 high. */
 int sj_mine_action(const sj_game_t *game, unsigned seat, int beat);
+sj_mine_feedback_t sj_mine_feedback(const sj_game_t *game, int beat, int due);
 /* Seats and letters are zero-based. Pad numbers refer to the current phase,
  * one-based, 0 if absent. */
 void sj_mail_cancel(sj_game_t *game, unsigned seat);

@@ -9,7 +9,7 @@ from duo import GenericHostRuntime, PROJECT
 from mine_demo import frames, script
 
 LEFT, RIGHT, JUMP = 1, 2, 4
-PAUSE, RESET, COUNT, KEYS, ROOM, CANCEL = 3, 4, 10, 32, 93, 120
+PAUSE, RESET, COUNT, KEYS, ROOM, CANCEL, PRACTICE = 3, 4, 10, 32, 93, 120, 145
 LENGTHS = {1: 5, 2: 7, 3: 9}
 
 
@@ -100,30 +100,70 @@ def check_windows(host):
         state = Ride(host, 2).replay(sample)
         require(state["mine"]["beam"] == int(abs(offset) <= 8), ("beam", offset))
     for center in (198, 306):  # first low canopy and first high rock
-        for offset in range(-31, -6):
+        for offset in range(-45, -6):
             sample = list(route[:center])
-            for t in range(center-31, center):
+            for t in range(center-45, center):
                 sample[t-1] = (JUMP if t == center+offset else 0, route[t-1][1])
             state = Ride(host, 2).replay(sample)
-            require(state["mine"]["rock"] == int(not -30 <= offset <= -8), ("rock", center, offset))
+            require(state["mine"]["rock"] == int(offset > -8), ("rock", center, offset))
+            require(state["mine"]["late_jump"] == int(offset > -8), ("late tap", center, offset))
             require(not state["mine"]["roof"], ("unexpected boost", offset))
+        # The previous beam owns its very last tick. Jump must not bypass it.
+        state = Ride(host, 2).replay(route[:center-47] + ((JUMP, 0),))
+        require(state["mine"]["beam"] == 1, ("cut previous beam short", center))
+        require(state["mine"]["early_jump"] == 1, ("early tap", center))
     for cancel in (False, True):
         r = Ride(host, 2)
-        r.replay(route[:275])
+        r.replay(route[:260])
         # Jump on the first cue, before P2 has even begun to lean.
         m = r.advance((JUMP, 0))["mine"]
-        require(not any(m["air"]) and m["due"] == 30, "premature launch")
+        require(m["air"] == [0, 6] and m["due"] == m["cue"] == 45 and m["queued"] == [1, 0],
+                ("P1 should buffer while P2 is landing", m))
         if cancel:
             host.action(CANCEL, True)
-        m = r.advance((0, RIGHT), 8)["mine"]
-        require(m["air"][0] == (0 if cancel else 30) and m["source"][0] == (0 if cancel else 2),
+        r.advance((0, 0), 17)
+        m = r.advance((0, RIGHT), 6)["mine"]
+        require(not any(m["queued"]) and m["air"][0] == (0 if cancel else 30)
+                and m["source"][0] == (0 if cancel else 2),
                 "lost early tap, stale cancellation, or sampled the pedal too early")
+    # With delayed input P2 may still be priming the spring when P1's early
+    # tap would launch. The last useful press starts 20 ticks before centre.
+    for lead in range(27, 18, -1):
+        r = Ride(host, 2)
+        r.replay(route[:265])
+        r.advance((JUMP, 0))
+        r.advance((0, 0), 39-lead)
+        m = r.advance((0, RIGHT), lead-15+1)["mine"]
+        require(m["due"] == 15 and m["source"][0] == (2 if lead>=20 else 0),
+                ("delayed pedal", lead, m))
+        hit = r.advance((0, RIGHT), 15)["mine"]
+        require(hit["rock"] == int(lead<20), ("unearned boost", lead, hit))
+
+
+def check_visual_taps(host):
+    """Tap as the cart nose reaches each kind of stone in the solo exercise."""
+    for center, peak in ((198, 42), (306, 90)):
+        ride = Ride(host, 2)
+        host.action(PRACTICE, True)
+        ride.replay([(keys[0],) for keys in frames(2, 1)[:center-41]])
+        host.action(KEYS + JUMP, True)
+        host.action(KEYS, True)
+        m = ride.advance(())["mine"]
+        require(m["due"] == 40 and m["queued"][0] and not m["air"][0], ("tap", center))
+        s = ride.advance((), 40)
+        require(not s["retry"] and s["players"][0]["y"] == 345-peak, ("early landing", center))
+        require(ride.advance((), 8)["mine"]["air"][0], ("landed on stone", center))
+        require(not ride.advance((), 7)["mine"]["air"][0], ("late handoff", center))
 
 
 def check_route(host, count):
     r = Ride(host, count)
     elapsed = 0
+    order = list(range(count))
+    required = {}
     for section, length in LENGTHS.items():
+        if section > 1:
+            order.append(order.pop(0))
         route = frames(count, section)
         end = 144 + (length+count-2)*54 + 24
         require(len(route) == end, ("exit", count, section))
@@ -137,6 +177,9 @@ def check_route(host, count):
                 require(not any(p["keys"] for p in s["players"]) and not any(m["press"] + m["air"]),
                         "input leaked across sections")
             require(s["phase"] == ("won" if win else "playing"), ("early exit", section, t, s))
+            require(m["order"] == order and [s["players"][i]["x"] for i in order] ==
+                    [330-54*pos for pos in range(count)], ("train order", count, section, t))
+            require(m["rotating"] == (section > 1 and t < 72), ("hoist", section, t))
             if m["due"] == 15:
                 require(tuple(JUMP if a == 3 else a for a in m["action"]) == keys, ("cue", count, t))
             if m["due"] == 0:
@@ -144,17 +187,32 @@ def check_route(host, count):
                     if action in (3, 4):
                         require(s["players"][i]["y"] == (255 if action == 4 else 303), ("apex", i, t))
                         require(bool(m["source"][i]) == (action == 4), ("boost", i, t))
+                for end_car, helper in [(order[0], order[1]), (order[-1], order[-2])]:
+                    if m["action"][end_car] == 4:
+                        require(m["source"][end_car] == 1 << helper, ("end assist", section, t))
+                        required[helper] = section, t, end_car
                 if section == 2 and count == 6 and t in (414, 468):
-                    want = [2,0,0,0,40,0] if t == 414 else [0,5,0,0,0,16]
+                    want = [0,4,0,0,0,17] if t == 414 else [32,0,10,0,0,0]
                     require(m["source"] == want, ("handoff", t, m))
     require(s["ready"] == (1 << count)-1 and s["cleared"] & (1 << 10), "missing arrival")
+
+    # Every player has to help an end car. Delaying the pedal still clears
+    # their own beam, but misses the neighbour's instant of takeoff.
+    require(set(required) == set(range(count)), ("unneeded player", count, required))
+    for i, (section, center, victim) in required.items():
+        sample = list(frames(count, section)[:center])
+        for j in range(center-29, center-11):
+            sample[j] = sample[j][:i] + (0,) + sample[j][i+1:]
+        m = Ride(host, count, section).replay(sample)["mine"]
+        require(m["rock"] == 1 << victim and not (m["beam"] | m["roof"]),
+                ("missing assist", count, section, i, victim))
 
     # Remove exactly one jump. No car can pass a rock on another rider's input.
     for section, length in LENGTHS.items():
         route = frames(count, section)
         for i in range(count):
             for tile in range(1, length, 2):
-                center = 144 + 54*(tile+i)
+                center = 144 + 54*(tile+(i-section+1)%count)
                 sample = list(route[:center])
                 for j in range(center-16, center):
                     sample[j] = route[j][:i] + (0,) + route[j][i+1:]
@@ -167,8 +225,8 @@ def check_retries(host, count):
     host.action(20+count-1, True)
     elapsed = 0
     # Impact step, rock victims, canopy victims and the source of the error.
-    cases = [(198, 0, 1, 2), (414, 1, 4 if count > 2 else 0, 2),
-             (144 + (6+count)*54, 1 << (count-1), 0, 1 << (count-2))]
+    cases = [(198, 0, 1, 2), (414, 2, 1 << (3%count) if count > 2 else 0, 1 << (2%count)),
+             (144 + (6+count)*54, 2, 0, 1)]
     for section, (center, rock, roof, blame) in enumerate(cases, 1):
         failed = frames(count, section, wrong=True)
         require(len(failed) == center+30, ("impact time", section))
@@ -190,7 +248,11 @@ def check_retries(host, count):
                 ("wrong checkpoint", section, state))
         require(not any(p["keys"] for p in state["players"]) and not any(m["air"] + m["press"]),
                 "stale keys after retry")
-        state = r.replay(frames(count, section))
+        route = frames(count, section)
+        restarted = r.replay(route[:36])["mine"]
+        require(not restarted["rotating"] and restarted["order"] == m["order"] ==
+                [(j+section-1)%count for j in range(count)], ("repeat rotation", section))
+        state = r.replay(route[36:])
         elapsed += 144 + (LENGTHS[section]+count-2)*54 + 24
     require(state["phase"] == "won", "failed to finish after three retries")
 
@@ -199,7 +261,8 @@ def check_retries(host, count):
     r.replay(frames(count, 3)[:187])
     host.action(RESET, True)
     s = r.advance((), 10)
-    require(s["mine"]["section"] == 1 and not s["mine"]["step"] and not any(s["mine"]["air"]),
+    require(s["mine"]["section"] == 1 and not s["mine"]["step"] and not any(s["mine"]["air"])
+            and s["mine"]["order"] == list(range(count)) and not s["mine"]["rotating"],
             "R retained checkpoint or input")
 
     r = Ride(host, count)
@@ -233,16 +296,76 @@ def check_reversals(host, count, section):
     if count == 2:
         require(len(impacts) == length-1 and not doubles, impacts)
     else:
-        expected = {1: [(4,2,1,4)], 2: [(6,2,1,4), (7,5,32,8)],
-                    3: [(4,2,1,4), (8,2,1,4), (9,5,32,8)]}
+        expected = {1: [(4,2,1,4)], 2: [(6,3,2,8), (7,6,1,16)],
+                    3: [(4,4,4,16), (8,4,4,16), (9,1,2,32)]}
         require(len(impacts) == (11,12,21)[section-1] and doubles == expected[section], impacts)
     print(f"{count}P section {section}: {len(impacts)}/{count*((length+1)//2)} reversed pedals "
           f"caused collisions, {len(doubles)} double impacts")
 
 
+def check_practice(host):
+    """A single controller drives one hat. Other carts still need its help."""
+    for count in range(2, 7):
+        host.action(COUNT + count, True)
+        for seat in range(count):
+            host.action(PRACTICE, True)
+            host.action(20+seat, True)
+            state = host.metadata()
+            require(state["mine"]["practice"] and state["active"] == seat, "practice seat")
+            host.action(KEYS+8*seat+RIGHT, True)
+            host.action(KEYS+8*seat, True)
+            for section in LENGTHS:
+                old = None
+                for masks in frames(count, section):
+                    if masks[seat] != old:
+                        old = masks[seat]
+                        host.action(KEYS+8*seat+old, True)
+                    host.step(False, False, False)
+                state = host.metadata()
+                require(state["mine"]["section"] == section and not state["retry"] and
+                        state["active"] == seat, ("practice handoff", count, seat, section, state))
+            require(state["phase"] == "won" and not state["cleared"], "practice mark")
+        host.action(RESET, True)
+        host.action(KEYS+RIGHT, True)
+        host.action(KEYS, True)
+        for _ in range(136):
+            host.step(False, False, False)
+        state = host.metadata()
+        require(state["mine"]["practice"] and state["mine"]["beam"] == 1, "autoplayed P1")
+        for _ in range(96):
+            host.step(False, False, False)
+        require(not host.metadata()["mine"]["step"], "auto restart")
+        host.action(ROOM, True)
+        require(not host.metadata()["mine"]["practice"], "practice leaked into manual play")
+
+
+def check_slow_practice(host):
+    speed = 152
+    r = Ride(host, 2)
+    host.action(PRACTICE, True)
+    host.action(speed, True)
+    m = r.advance((LEFT,), 120)["mine"]
+    require(m["slow"] and m["step"] == 90 and m["next"] == [3, LEFT], "slow preview")
+    require(r.advance((LEFT,), 83)["mine"]["step"] == 153, "practice cadence")
+    # Frame 204 doesn't advance the game, but a tap on it must still count.
+    require(r.advance((JUMP,))["mine"]["step"] == 153, "skipped frame")
+    require(r.advance((0,))["mine"]["queued"][0], "slow play swallowed tap")
+    host.action(speed, True)
+    m = r.advance((0,), 44)["mine"]
+    require(not m["slow"] and m["step"] == 198 and m["air"][0] and not m["rock"], "resume")
+    host.action(speed, True)
+    host.action(ROOM, True)
+    host.action(speed, True)
+    m = r.advance((LEFT, 0), 120)["mine"]
+    require(not m["slow"] and not m["practice"] and m["step"] == 120, "manual speed")
+
+
 def check_mine(host):
+    check_practice(host)
+    check_slow_practice(host)
     check_pedals(host)
     check_windows(host)
+    check_visual_taps(host)
     for count in range(2, 7):
         check_route(host, count)
         check_retries(host, count)
@@ -252,16 +375,16 @@ def check_mine(host):
     # A last-second correction cannot change a launched car or the source of its miss.
     launch = frames(6, 2, wrong=True)[:399] + frames(6, 2)[399:414]
     m = Ride(host, 6, 2).replay(launch)["mine"]
-    require((m["rock"], m["roof"], m["blame"]) == (1, 4, 2), "rewritten launch")
+    require((m["rock"], m["roof"], m["blame"]) == (2, 8, 4), "rewritten launch")
     # One helper can cover a teammate pressing outwards on the other side.
     route = list(frames(6, 2))
     for t in range(386, 429):
-        route[t-1] = route[t-1][:-1] + (LEFT,)
+        route[t-1] = (LEFT,) + route[t-1][1:]
     r = Ride(host, 6, 2)
-    require(r.replay(route[:414])["mine"]["source"][4] == 8, "missing backup")
+    require(r.replay(route[:414])["mine"]["source"][5] == 16, "missing backup")
     r.replay(route[414:])
     require(r.replay(frames(6, 3))["phase"] == "won", "alternate solution")
-    print("3-3 OK: 2-6 seats, 180 omitted jumps, beam and jump windows, simultaneous pedals,"
+    print("3-3 OK: 2-6 seats, 20 solo runs, 20 required assists, 180 omitted jumps, rotation, beam and jump windows,"
           " pause, handoffs, double impact, alternate assist, checkpoints and retry")
 
 

@@ -33,8 +33,8 @@ def attempts(n, tail):
     """A wrong pedal, an idle wait after recovery, then a clean pass at each lamp."""
     for section in MOVES:
         if tail and section == 2:
-            # P5 sends the boost to P4 instead of P6 on the next handoff.
-            yield from (keys[:4] + (2,) + keys[5:] if 440 <= t <= 482 else keys
+            # P6 now occupies the fifth slot, with P1 immediately behind.
+            yield from (keys[:5] + (2,) if 440 <= t <= 482 else keys
                         for t, keys in enumerate(frames(n, section)[:498], 1))
         else:
             yield from frames(n, section, wrong=True)
@@ -45,10 +45,9 @@ def attempts(n, tail):
 
 def check_hit(n, m, tail):
     # Each row is (beat, rock, roof, wrong pedal). P1 is the least significant bit.
-    last = (1 << (n-1))
     expected = {1: (2, 0, 1, 2),
-                2: (7, 32, 8, 16) if tail else (6, 1, 4 if n == 6 else 0, 2),
-                3: (n+7, last, 0, last >> 1)}
+                2: (7, 1, 16, 32) if tail else (6, 2, 8, 4) if n == 6 else (6, 2, 0, 1),
+                3: (n+7, 2, 0, 1)}
     beat, rock, roof, blame = expected[m["section"]]
     require((m["step"], m["beam"], m["rock"], m["roof"], m["blame"]) ==
             (center(beat), 0, rock, roof, blame), f"unexpected impact {m}")
@@ -62,16 +61,19 @@ def check_hit(n, m, tail):
 def check_beat(n, seq, m, result):
     beat = 1 + (m["step"] - APPROACH) // PITCH
     moves = MOVES[m["section"]]
-    expected = [moves[beat-i-1] if 1 <= beat-i <= len(moves) else 0 for i in range(n)]
+    expected = [0]*n
+    for pos, i in enumerate(m["order"]):
+        if 1 <= beat-pos <= len(moves):
+            expected[i] = moves[beat-pos-1]
     require(m["beat"] == beat and m["action"] == expected and not m["due"], f"bad prompts at {seq}")
     for i, move in enumerate(expected):
         if move in (1, 2):
             require(m["lean"][i] == move and m["press"][i] == 6, f"missed duck P{i+1} at {seq}")
             result["duck"] += 1
         if move in (3, 4):
-            helpers = (1 << (i-1)) if i and expected[i-1] == 1 else 0
-            if i+1 < n and expected[i+1] == 2:
-                helpers |= 1 << (i+1)
+            pos = m["order"].index(i)
+            helpers = sum(1 << j for p, j in enumerate(m["order"])
+                          if (p == pos-1 and expected[j] == 1) or (p == pos+1 and expected[j] == 2))
             require(m["air"][i] and m["source"][i] == helpers and bool(helpers) == (move == 4),
                     f"wrong handoff P{i+1} at {seq}: {m}")
             result["high" if move == 4 else "short"] += 1
@@ -96,6 +98,13 @@ def check_run(n, trace, report):
     for seq, s in trace.items():
         m = s["mine"]
         section, step = m["section"], m["step"]
+        order = list(range(n))
+        for _ in range(section-1):
+            order.append(order.pop(0))
+        require(m["order"] == order and [s["players"][i]["x"] for i in order] ==
+                [330-54*i for i in range(n)], f"wrong train order at {seq}")
+        require(m["rotating"] == (section > 1 and section not in resets and 0 < step < 72),
+                f"unexpected hoist at {seq}")
         result = sections[section]
         require(s["elapsed"] == result["offset"]+step and m["total"] == n+len(MOVES[section])-1,
                 f"bad progress at {seq}")
@@ -179,7 +188,7 @@ def run(n, output, seed, tail=False, cut=False):
                               trace[tick-1]["mine"]["step"] == last_jump+10)
                 if disconnect:
                     before = trace[tick-1]["mine"]
-                    require(before["source"][-1] == 1 << (n-2) and before["air"][-1] > 1, "missed launch")
+                    require(before["source"][1] == 1 and before["air"][1] > 1, "missed launch")
                     request(room.ports[0], "network", cut=True)
                     lost = time.perf_counter()
                 for seat, (old, new) in enumerate(zip(test.masks, masks)):
@@ -238,7 +247,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--players", nargs="+", type=int, choices=(2, 6), default=[2, 6])
     parser.add_argument("--seed", type=int, default=20261229)
-    parser.add_argument("--tail", action="store_true", help="6P only: send P5's pedal the wrong way on beat 7")
+    parser.add_argument("--tail", action="store_true", help="6P only: send P6's pedal the wrong way on beat 7")
     parser.add_argument("--cut", action="store_true", help="Disconnect the last guest during the final tail jump")
     args = parser.parse_args()
     out = ROOT / datetime.now().strftime("%Y%m%d-%H%M%S-%f")

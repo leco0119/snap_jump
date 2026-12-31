@@ -1,6 +1,6 @@
 # app_game
 
-This component owns the deterministic grassland, post office and mine simulations.
+This component owns the deterministic grassland, post office, mine and factory simulations.
 It only uses C library headers.
 The caller supplies one non-null game value per session and serializes input, fixed
 steps and read-only observation on one loop. No heap, callbacks, locks or timeouts
@@ -16,7 +16,8 @@ sj_keys(&game, 0, 0);
 
 Start before using the value. A count outside 2 through 6 falls back to two.
 Levels 1 through 4 select the streams, wall, relay and windmill. Levels 5
-through 8 select the post office. Level 11 selects the three sections of 3-3.
+through 8 select the post office. Levels 9 through 12 select the four mine courses.
+Levels 13 through 16 select the four factory floors.
 Other values fall back to the streams.
 Restart clears only this model instance.
 Seats are zero-based. A key mask replaces held left, right and jump bits for one
@@ -164,23 +165,89 @@ with the [Host dependencies](../../docs/development.md) for all five team sizes.
 
 ## Crazy Mine
 
-Start with `sj_start(&game, 6, SJ_MINE)`. Any fresh key starts the train.
+Use `SJ_FIRST_RIDE` for 3-1. A jump starts the train. Four jumps per rider clear three stretches without any side pedals. Use `sj_mine_route` and `sj_mine_tile` for course-specific distances and obstacles.
+Only this course accepts taps up to nine ticks before the visible cue.
+The player still needs a fresh tap for every obstacle.
+
+Use `SJ_HEADROOM` for 3-2. A swinging lamp affects at most one following
+cart. In section 2 the train waits for seat 1 to prime seat 0's spring,
+then for seat 0 to return the assist after landing. Both stops preserve
+the waiting rider's jump tap. A fully primed pedal skips the stop. The third section
+replaces that rock with a canopy that requires an unassisted jump.
+
+For 3-3, start with `sj_start(&game, 6, SJ_MINE)`. Any fresh key starts the train.
 The track is shared. Each car follows its right neighbor by one beat.
 A rider leans toward one adjacent car for six steps to prime that car's
-spring. Early taps in the first eight ticks of the jump cue are buffered.
+spring. The first cue opens as the front wheel reaches the brass strip,
+45 ticks before the stone. Early taps wait until 22 ticks before the centre.
+At a tall rock the cart can wait up to seven more ticks for a charged
+spring. A missing assist still launches a short jump and hits the rock.
 All cars withdraw jumping riders' weight before sampling their neighbors.
-The launch locks the helper masks for 30 steps, even if a helper lets go.
+The launch locks the helper masks until landing, even if a helper lets go.
+An early jump can coast at the apex for up to seven ticks before descent.
 A single press in the wrong direction can cause both a rock and roof impact.
 Finish the whole tick before starting the shared 96-step retry.
 
-Sections 1–3 have five, seven and nine obstacles. `sj_mine_length` returns
-the obstacle count. `sj_mine_end` includes the approach, every car's
-passage and the exit run. `sj_mine_offset` sums completed sections.
+In 3-3 the three sections have five, seven and nine obstacles.
+`sj_mine_route` returns the track length in car spacings, the last
+step including approach and exit, and the sum of prior section durations.
 The next section begins on the very next step. A collision restores the
 current checkpoint, clears controls and waits at step zero. An explicit
 restart resets the whole ride. Only clearing section 3 awards a win.
 
+Seats stay bound to players. `sj_mine_seat(game, position)` walks the
+train from right to left. Only 3-3 moves the leader to the tail at each checkpoint.
+`sj_mine_arrange` reconstructs the positions on restart and snapshot load.
+Only a successful advance plays the hoist during the existing approach.
+
 `sj_mine_beat` writes the signed time to the current beat centre.
 `sj_mine_action` supplies hints. Alternative valid assists work, including
-two neighbors helping one rider. `sj_mine_obstacle` takes a one-based
+two neighbors helping one rider. `sj_mine_tile` takes a one-based
 section and a zero-based track index. `sj_mine_helpers` returns a mask of currently primed neighbors.
+`sj_mine_feedback` derives per-seat hints for the current beat. A green boost
+requires a helper at takeoff. Charging a lever after launch cannot change
+the flight or turn a late press into a successful assist.
+
+Use `SJ_RUNAWAY` for 3-4. The clear downhill approach starts section 2.
+Sections 2 and 3 use 48 ticks per beat and a 39-tick cue. In section 3
+the hook can catch one unassisted jump over a broken rail per attempt.
+The jumper needs at least 32 pixels of clearance. No other cart may crash
+on that tick. Track position and all flight times freeze for up to 240
+ticks while a grounded neighbor primes a lever and the rider taps again.
+The new arc locks on that tap. The team has 72 ticks to set up the next
+pedals before movement resumes. A rescuer can hold the same direction through
+all three lights. A timeout restores the checkpoint.
+
+## Gear Factory
+
+Start with `sj_start(&game, 6, SJ_FACTORY)`. The factory owns its camera
+height and crate motion. `fg_forces` returns two seat masks for grounded
+workers pressing toward the load. `fg_net` subtracts the number pushing
+left from the number pushing right. `fg_required` drops by one after the
+rear edge clears the crest. Net leftward effort at the flat-ground
+threshold drives the load back until it reaches the foot of the ramp.
+Each missing worker adds 20% of normal speed to the
+downhill limit after 18 ticks of continuous shortage. Extra workers add
+10% each uphill, capped at 120% of the normal 2 pixels per tick.
+The signed remainder in hundredths of a pixel stays in the replay hash.
+Both faces move touching players and their riders. Workers and the crate
+use the same belt angle for rendering and ground contact. Recheck the
+corners after takeoff and landing, when the body changes orientation.
+Restoring enough force cancels the slide on that tick.
+See [Gear Factory](../../docs/gear-factory.md) for all four routes.
+
+`SJ_SWITCH`, `SJ_BRAKE` and `SJ_FREIGHT` use the immutable dispatch table
+in `works.c`. Only the current room updates `game->works`. The shared
+motion pass queries the room for boundaries and foot contact. Switch
+plates require direct contact. Brake bars count each rider above the
+supporting boots. Both loads use `sj_pushers` and `sj_push_line` for
+opposing forces and displacement. Practice reads the same state and
+returns left, right and jump bits for each unselected seat.
+
+Open shafts return `SJ_AIR`. The room checks the lava or wire height
+after motion. Both roller rooms use `sj_touches_gear` with the same
+center and radius as the artwork. Only contact triggers `sj_factory_hit`.
+The `wet` mask identifies all seats hit that tick. `SJ_RETRY` freezes the
+whole room for 48 ticks, then restores the start of the same level with
+the current seat, team size and practice setting. A wrong delivery can
+still be retried from the return chute without resetting the room.

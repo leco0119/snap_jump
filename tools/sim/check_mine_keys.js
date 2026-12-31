@@ -12,7 +12,7 @@ const bindings = [
 ];
 
 async function selectMine(page) {
-  const stage = page.locator('#levels button').nth(8);
+  const stage = page.locator('#levels button').filter({ hasText: '3-3' });
   assert.equal(await stage.textContent(), '3-3');
   const [reply] = await Promise.all([
     page.waitForResponse(r => r.url().endsWith('/control') && r.request().method() === 'POST'
@@ -42,7 +42,7 @@ async function play(page, count, delayMs) {
       const frames = await page.evaluate(() => views.map(({ state: s }, i) => ({
         seat: i + 1, seq: s.seq, phase: s.phase, cleared: s.cleared, retry: s.retry,
         section: s.mine.section, step: s.mine.step, beat: s.mine.beat,
-        due: s.mine.due, action: s.mine.action[i],
+        due: s.mine.due, cue: s.mine.cue, action: s.mine.action[i],
         crash: s.retry ? s.mine : undefined
       })));
       const hit = frames.find(s => s.retry);
@@ -77,7 +77,7 @@ async function play(page, count, delayMs) {
         }
         if (!s.step || s.phase !== 'playing') return;
         const jump = s.action >= 3;
-        if (s.action && s.beat > p.beat && s.due <= (jump ? 30 : 45)) {
+        if (s.action && s.beat > p.beat && s.due <= s.cue) {
           p.beat = s.beat;
           p.pending = { at: now + delayMs, jump, key: bindings[i][jump ? 2 : s.action - 1] };
         }

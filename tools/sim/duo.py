@@ -21,8 +21,9 @@ from duo_demo import DEMO
 PROJECT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT.parents[1] / "submodule/raylib-lite-engine/host"))
 from run_game import GenericHostRuntime  # noqa: E402
-from mine_demo import script as mine_script  # noqa: E402
-from duo_http import CANCEL, MAIL_ACTIONS, MINE_LEVEL, STAGE_ACTIONS, Preview  # noqa: E402
+from mine_demo import first_script, fixed_script, script as mine_script  # noqa: E402
+from duo_http import (CANCEL, FIRST_LEVEL, HEAD_LEVEL, MAIL_ACTIONS, MINE_LEVEL, RUN_LEVEL,  # noqa: E402
+                      STAGE_ACTIONS, Preview)
 from mail_demo import script as mail_script  # noqa: E402
 from duo_network import LOOPBACK, PROFILES, RETRY_DELAY, STEP_TIMEOUT, Link, Network, local_sockets  # noqa: E402
 
@@ -50,6 +51,9 @@ class Simulator:
         self.script = demo_script(count)
         self.stage_scripts = {stage: mail_script(count, stage) for stage in MAIL_ACTIONS}
         self.stage_scripts[MINE_LEVEL] = mine_script(count)
+        self.stage_scripts[FIRST_LEVEL] = first_script(count)
+        for stage in (HEAD_LEVEL, RUN_LEVEL):
+            self.stage_scripts[stage] = fixed_script(count, stage)
         self.state = {}
         runtime.action(10 + count, True)
         runtime.action(STAGE_ACTIONS.get(level, 80 + level), True)
@@ -64,6 +68,7 @@ class Simulator:
         mine, previous = data.get("mine"), self.state.get("mine")
         self.changed_task = ((mine is not None and previous is not None and
                               (mine["section"] != previous["section"] or
+                               (mine["hung"] and not previous["hung"]) or
                                bool(data["retry"]) != bool(self.state["retry"]))) or
                              (mail.get("returning") and not old.get("returning")) or
                              (mail.get("swap") == 1 and old.get("swap") != 1))
@@ -339,7 +344,7 @@ def main():
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="first of consecutive loopback ports")
     parser.add_argument("--players", type=int, choices=(2, 6), default=2)
     parser.add_argument("--level", type=int, choices=(*range(1, 5), *STAGE_ACTIONS), default=3,
-                        help="1-4 Grassland, 5-8 Cloud Post Office, 11 Crazy Mine (3-3)")
+                        help="1-4 Grassland, 5-8 Cloud Post Office, 9-12 Crazy Mine (3-1 through 3-4)")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--profile", choices=PROFILES, default="normal")
     parser.add_argument("--seed", type=int, default=20261229)

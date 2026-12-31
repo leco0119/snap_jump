@@ -50,7 +50,7 @@ button svg,#link svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke
 kbd{font:700 13px/1.4 system-ui;background:#fffdf6;border:1px solid #c0bba6;border-bottom-width:2px;padding:0 5px;border-radius:5px}
 .guide{margin:15px 0 17px;background:var(--paper);border:2px solid var(--ink);border-radius:17px;gap:17px;
   padding:9px 17px;box-shadow:0 3px var(--ink)}
-#levels{display:grid;grid-template-columns:repeat(5,minmax(40px,1fr));gap:6px 7px}
+#levels{display:grid;grid-template-columns:repeat(4,minmax(40px,1fr));gap:6px 7px}
 #levels button{width:48px;padding:1px 0;font:850 14px/1.45 system-ui;border-radius:8px;box-shadow:0 2px var(--ink)}
 #levels button.done{background:#b3f1d2}
 #levels button[aria-pressed=true],#next{background:var(--gold)}
@@ -537,11 +537,11 @@ function groupHint(s){
   return '两组都站稳，等风车启动后再走。';
 }
 function hint(s){
-  if(s.mine&&(!s.demo||s.retry||s.phase==='won'||mineSaved))return mineHint(s);
+  if(s.mine&&(!s.demo||s.retry||s.phase==='won'||s.mine.rotating||mineSaved))return mineHint(s);
   if(s.demo)return '演示中　'+s.demo;
   if(s.phase==='paused')return (group?'全队已暂停。':'两边都暂停了。')+'按 P 继续游戏。';
   if(s.phase==='won')return (s.mail?.returning?'包裹已送达！':s.mail?'邮件全部送达！':group?'全员到齐！':'两个人都到了！')+
-    '按 Enter '+(s.level===8?'回到第一关。':'进入「'+stages[s.level].name+'」。');
+    '按 Enter 进入「'+stages[s.level].name+'」。';
   if(s.mail)return mailHint(s);
   if(s.level===1&&s.retry)return '一起从起点出发。跑到岸边再跳，落地后松开方向键。';
   if(s.retry||s.falling)return '有人失足了。守板的人要等队友走到对岸再松脚。';
@@ -638,7 +638,9 @@ function update(){
   const stage=currentStage(s);
   text($('#reset span'),s.mine?'整关重开':'重开');
   attr($('#reset'),'title',s.mine?'R 从第 1 段重开，重置本关矿灯':'重开本关');
-  attr($('#demo'),'title',s.mine?'演示 3-3 压错边、自动重试和连续换手':
+  attr($('#demo'),'title',s.mine?.intro?'演示 3-1 错峰试跳、双石和全列进站':
+    s.level===10?'演示 3-2 过灯、借力和躲棚':s.level===12?'演示 3-4 下坡、断轨和车尾救援':
+    s.mine?'演示 3-3 压错边、自动重试和连续换手':
     s.mail?'演示 '+stage.label+'「'+stage.name+'」':'演示 1-3 的搭肩、承重和断桥');
   text($('h2'),(s.mine?'疯狂矿山 · ':s.mail?'云端邮局 · ':'')+stage.name);
   text($('#meter'),meter(s));
@@ -651,7 +653,7 @@ function update(){
   text($('#pause span'),paused?'继续':'暂停');
   attr($('#pause path'),'d',paused?'M7 5v14l11-7z':'M8 5v14m8-14v14');
   $('#next').hidden=!won;
-  text($('#next span'),s.level===8||s.mine?'回到草原':s.level===4?'前往邮局':'下一关');
+  text($('#next span'),nextLabel(s));
   [...$('#levels').children].forEach((btn,i)=>{
     attr(btn,'aria-pressed',s.level===stages[i].id);
     btn.classList.toggle('done',!!(s.cleared&(1<<(stages[i].id-1))));
@@ -668,8 +670,8 @@ async function frame(i,seq){
 function show(view,i,s,image){
   if(i===0&&(mineChanged(s,view.state)||mailChanged(s,view.state)))release();
   if(s.level!==view.state?.level){
-    labelPad(view.buttons,!!s.mine);
-    view.find('.bindings').title=s.mine?'向左低头、跳跃、向右低头':'向左、跳跃、向右的键盘按键';
+    labelPad(view.buttons,!!s.mine,!!s.mine?.intro);
+    view.find('.bindings').title=s.mine?.intro?'只需按跳键':s.mine?'向左低头、跳跃、向右低头':'向左、跳跃、向右的键盘按键';
   }
   const note=view.note;
   view.ctx.drawImage(image,0,0);

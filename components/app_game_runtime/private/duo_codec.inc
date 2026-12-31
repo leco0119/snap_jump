@@ -15,7 +15,7 @@ typedef struct {
     uint8_t position[4], velocity[2], motion[4];
 } crew_actor_t;
 
-/* SJ v7. The track fixes x and support. Keep vertical motion and the
+/* SJ v8. Section and seat fix x and support. Keep vertical motion and the
  * takeoff decision separate from the pedal's current direction. */
 typedef struct {
     uint8_t y[2], vy[2], keys, lean, press, air, source, wrong;
@@ -37,7 +37,7 @@ typedef struct {
          * packet size so a complete frame can bridge a change of chapter. */
         struct { uint8_t armed, ready, release, net[3], letters[3]; } mail;
         struct { uint8_t reserved, ready, x[2], leg, mode, gate, drops, extra; } parcel;
-        struct { uint8_t beam, ready, rock, roof, blame, section, reserved[2], depart; } mine;
+        struct { uint8_t beam, ready, rock, roof, blame, section, rotating, reserved, depart; } mine;
     };
     union {
         duo_actor_t players[2];  /* SJ v1 is unchanged. */
@@ -50,8 +50,14 @@ typedef struct {
 } duo_wire_t;
 
 enum { SJ_HEADER = 31, SJ_V1_BYTES = 63, SJ_REPLY_FLAG = 1u << 5 };
-enum { SJ_MINE_FLAG = 1u << 6, SJ_MINE_CLEAR = 1u << (SJ_MINE-1) };
-_Static_assert(sizeof(mine_actor_t)==10, "Invalid SJ v7 layout");
+enum { SJ_MINE_FLAG = 1u << 6, SJ_MINE_CLEAR = 1u << (SJ_MINE-1), SJ_MINE_VERSION = 8 };
+enum { SJ_FIRST_FLAG = 1u << 7, SJ_FIRST_CLEAR = 1u << (SJ_FIRST_RIDE-1) };
+/* The primary controller only uses bits 0..2. Carry the two additional
+ * marks across every chapter without enlarging the per-roster packets. */
+enum { HEAD_MARK=1u<<6, RUN_MARK=1u<<7, HEAD_CLEAR=1u<<(SJ_HEADROOM-1),
+       RUN_CLEAR=1u<<(SJ_RUNAWAY-1), SJ_MINE_EXTRA_VERSION=9,
+       HOOK_USED=8, HOOK_RETURN=16, HUNG_MASK=7 };
+_Static_assert(sizeof(mine_actor_t)==10, "Invalid SJ v8 layout");
 _Static_assert(sizeof(duo_actor_t) == 16 && offsetof(duo_wire_t, seats) == SJ_HEADER, "Invalid SJ v1 layout");
 _Static_assert(sizeof(crew_actor_t) == 10 && sizeof(duo_wire_t) == 92, "Invalid SJ v2 layout");
 
@@ -250,12 +256,25 @@ static bool read_mail(sj_game_t *g, const duo_wire_t *w)
     return finished == (w->lift == SJ_LIFT);
 }
 
+static unsigned mine_version(unsigned level)
+{
+    return level==SJ_HEADROOM || level==SJ_RUNAWAY ? SJ_MINE_EXTRA_VERSION : SJ_MINE_VERSION;
+}
+
 static void write_mine(duo_wire_t *w, const session_t *s)
 {
     const sj_game_t *g=&s->game;
     const sj_mine_t *m=&g->mine;
-    w->version=7;
+    w->version=mine_version(g->level);
     w->mine.section=m->section;
+    w->mine.rotating=m->rotating;
+    if (g->level==SJ_HEADROOM) {
+        w->mine.rotating=m->swing;
+        w->mine.reserved=m->tilted;
+    } else if (g->level==SJ_RUNAWAY) {
+        w->mine.rotating=m->hung|(m->used?HOOK_USED:0)|(m->resuming?HOOK_RETURN:0);
+        w->mine.reserved=m->hold;
+    }
     put_le(w->camera,2,m->step);
     w->mine.beam=m->beam;
     w->mine.rock=m->rock;
@@ -277,6 +296,39 @@ static void write_mine(duo_wire_t *w, const session_t *s)
     }
 }
 
+/* Bytes 28 and 29 are level-specific. Validate before using a rescue seat
+ * as an index or allowing a restored timer to run. */
+static bool read_mine_event(sj_game_t *g, const duo_wire_t *w)
+{
+    sj_mine_t *m=&g->mine;
+    unsigned flags=w->mine.rotating, value=w->mine.reserved;
+    if (g->level==SJ_HEADROOM) {
+        unsigned passed=m->step<SJ_APPROACH ? 0 : 1+(m->step-SJ_APPROACH)/SJ_PITCH;
+        if (passed>g->count) passed=g->count;
+        if (flags>1 || value>=(1u<<passed) || ((flags||value) && m->section!=1)) return false;
+        if (flags && (!passed || passed==g->count || !(value&(1u<<(passed-1))))) return false;
+        m->swing=flags!=0;
+        m->tilted=value;
+        return true;
+    }
+    if (g->level==SJ_RUNAWAY) {
+        m->hung=flags&HUNG_MASK;
+        m->used=(flags&HOOK_USED)!=0;
+        m->resuming=(flags&HOOK_RETURN)!=0;
+        m->hold=value;
+        if ((flags|value) && (m->section!=SJ_MINE_SECTIONS ||
+            m->step<SJ_APPROACH+SJ_FAST_PITCH || !m->used)) return false;
+        if ((flags & ~(HOOK_USED|HOOK_RETURN|HUNG_MASK)) || m->hung>g->count) return false;
+        if (!m->hung) return !value && !m->resuming;
+        int due,beat=sj_mine_beat(g,&due);
+        return !g->retry && !g->won && value && value<=(m->resuming?SJ_RELAUNCH:SJ_HOOK_TIME) &&
+               !due && beat>=m->hung && sj_mine_tile(g,m->section,beat-m->hung)==SJ_MINE_RAMP;
+    }
+    m->rotating=flags!=0;
+    return !value && (!flags || (flags==1 && g->level==SJ_MINE && m->section>1 &&
+            m->step && m->step<SJ_HOIST && !g->retry));
+}
+
 static bool read_mine(session_t *s, const duo_wire_t *w)
 {
     sj_game_t *g=&s->game;
@@ -290,23 +342,32 @@ static bool read_mine(session_t *s, const duo_wire_t *w)
     m->depart=w->mine.depart;
     unsigned hits=m->beam|m->rock|m->roof;
     m->section=w->mine.section;
-    unsigned end=sj_mine_end(g->count,m->section);
-    if (!end || (w->flags&24) || w->bases || read_le(w->mine.reserved,2) ||
+    sj_mine_route_t route=sj_mine_route(g,m->section);
+    unsigned end=route.end;
+    bool intro=g->level==SJ_FIRST_RIDE;
+    if (!end || (w->flags&24) || w->bases ||
+        (intro && (m->beam || m->roof || m->blame)) ||
         m->depart>all || (m->depart && m->step) ||
         w->seats.mine.roster!=((g->count<<4)|g->active) ||
-        sj_mine_offset(g->count,m->section)+m->step!=g->elapsed || m->step>end ||
+        route.offset+m->step!=g->elapsed || m->step>end ||
         g->won!=(m->section==SJ_MINE_SECTIONS && m->step==end) ||
         (hits|m->blame)>all || (m->beam&m->rock) || ((m->beam|m->rock)&m->roof) ||
         (!hits && m->blame) || (!!hits!=!!g->retry) || g->retry>SJ_CRASH ||
-        g->ready!=(g->won?all:0) || g->lift!=(g->won?SJ_LIFT:0) ||
+        g->ready!=sj_mine_arrivals(g) || g->lift!=(g->won?SJ_LIFT:0) ||
         g->charge!=(g->won?SJ_CHARGE:0)) return false;
-    for (unsigned i=0; i<g->count; ++i) {
+    sj_mine_arrange(g,m->section);
+    if (!read_mine_event(g,w)) return false;
+    for (unsigned pos=0; pos<g->count; ++pos) {
+        unsigned i=sj_mine_seat(g,pos);
         const mine_actor_t *a=&w->seats.mine.players[i];
-        unsigned neighbors=((1u<<i)>>1 | (2u<<i)) & all;
+        unsigned neighbors=pos ? 1u<<sj_mine_seat(g,pos-1) : 0;
+        if (pos+1<g->count) neighbors|=1u<<sj_mine_seat(g,pos+1);
         sj_player_t *p=&g->players[i];
         p->y=(int)read_le(a->y,2);
         p->vy=velocity(a->vy);
         if (a->press>SJ_PRIME || a->lean>SJ_RIGHT || (!!a->press!=!!a->lean) ||
+            (i+1==m->hung && (!a->air || (!!a->source!=m->resuming))) ||
+            (intro && (a->lean || a->source || a->wrong || (a->keys&3))) ||
             a->air>SJ_RISE_TICKS || (a->air && a->lean) ||
             ((a->source|a->wrong)&~neighbors) || (a->source&a->wrong) ||
             (!a->air && (a->source || a->wrong || p->y!=SJ_RAIL*SJ_SUB)) ||
@@ -330,6 +391,7 @@ int sj_duo_pack_v1(uint8_t *out, size_t size)
     const session_t *s = duo_session;
     if (!s || !out || !size || size != (size_t)sj_snapshot_size_v1() || !valid_supports(&s->game)) return -1;
     const sj_game_t *g = &s->game;
+    if (g->level>=SJ_FACTORY) return -1; /* Local-only. No two-axis wire format yet. */
     bool duo = g->count == 2;
     duo_wire_t w = {
         .magic = {'S','J'}, .version = duo ? 1 : 2, .level = g->level,
@@ -342,11 +404,14 @@ int sj_duo_pack_v1(uint8_t *out, size_t size)
         .crew = g->crew, .falling = g->falling,
     };
     if (s->cleared[g->count]&SJ_MINE_CLEAR) w.flags|=SJ_MINE_FLAG;
+    if (s->cleared[g->count]&SJ_FIRST_CLEAR) w.flags|=SJ_FIRST_FLAG;
+    if (s->cleared[g->count]&HEAD_CLEAR) w.primary|=HEAD_MARK;
+    if (s->cleared[g->count]&RUN_CLEAR) w.primary|=RUN_MARK;
     if (sj_is_mail(g->level)) write_mail(&w,g);
     else put_le(w.camera, 2, g->camera);
     put_le(w.tick, 4, g->tick);
     put_le(w.elapsed, 4, g->elapsed);
-    if (g->level==SJ_MINE) {
+    if (sj_is_mine(g->level)) {
         write_mine(&w,s);
         memcpy(out,&w,size);
         return 0;
@@ -390,10 +455,14 @@ static bool duo_decode(session_t *s, const uint8_t *data, size_t size)
     if (!duo && (((unsigned)w.seats.crew.roster >> 4) != count || (w.seats.crew.roster & 15u) >= count ||
                  (w.flags & 1))) return false;
     bool mail = sj_is_mail(w.level);
-    bool mine = w.level==SJ_MINE;
-    unsigned version = mine ? 7 : mail ? mail_version(w.level) : duo ? 1 : 2;
+    bool mine = sj_is_mine(w.level);
+    unsigned version = mine ? mine_version(w.level) : mail ? mail_version(w.level) : duo ? 1 : 2;
     unsigned progress = w.cleared | ((w.flags&SJ_MINE_FLAG) ? SJ_MINE_CLEAR : 0);
-    w.flags &= ~SJ_MINE_FLAG;
+    if (w.flags&SJ_FIRST_FLAG) progress|=SJ_FIRST_CLEAR;
+    if (w.primary&HEAD_MARK) progress|=HEAD_CLEAR;
+    if (w.primary&RUN_MARK) progress|=RUN_CLEAR;
+    w.primary &= ~(HEAD_MARK|RUN_MARK);
+    w.flags &= ~(SJ_MINE_FLAG|SJ_FIRST_FLAG);
     if (w.magic[0] != 'S' || w.magic[1] != 'J' || w.version != version ||
         (!mine && !mail && (w.level < SJ_MEADOW || w.level > SJ_MILL)) ||
         w.flags > (w.level==SJ_MAIL_RETURN ? 63 : 31) ||
@@ -487,6 +556,9 @@ static bool continuous_motion(const sj_game_t *a, const sj_game_t *b)
     /* Never blend across retries, a missing span, a jump/landing or a change
      * of support. A large gap could conceal any of those events. */
     if (a->level != b->level || a->mine.section != b->mine.section ||
+        a->mine.rotating != b->mine.rotating ||
+        a->mine.hung != b->mine.hung || a->mine.resuming != b->mine.resuming ||
+        a->mine.swing != b->mine.swing || a->mine.tilted != b->mine.tilted ||
         a->mail.returning != b->mail.returning ||
         a->mail.launched != b->mail.launched || a->mail.swap != b->mail.swap ||
         a->mail.round != b->mail.round ||
@@ -501,7 +573,7 @@ static bool continuous_motion(const sj_game_t *a, const sj_game_t *b)
     int dt = (int)(b->tick - a->tick);
     for (unsigned i = 0; i < b->count; ++i) {
         const sj_player_t *p = &a->players[i], *q = &b->players[i];
-        if (b->level==SJ_MINE && (a->mine.lean[i]!=b->mine.lean[i] ||
+        if (sj_is_mine(b->level) && (a->mine.lean[i]!=b->mine.lean[i] ||
             a->mine.source[i]!=b->mine.source[i] ||
             (a->mine.press[i]==SJ_PRIME)!=(b->mine.press[i]==SJ_PRIME))) return false;
         if (p->support != q->support || p->contact != q->contact ||
@@ -525,9 +597,9 @@ int sj_duo_smooth_v1(const uint8_t *data, size_t size, double alpha, uint16_t *o
     sj_game_t view = duo_session->game;
     if (alpha < 1 && continuous_motion(a, &view)) {
         view.camera = blend_coord(a->camera, view.camera, alpha);
-        if (view.level==SJ_MINE) {
+        if (sj_is_mine(view.level)) {
             view.mine.step=(uint16_t)blend_coord(a->mine.step,view.mine.step,alpha);
-            view.elapsed=sj_mine_offset(view.count,view.mine.section)+view.mine.step;
+            view.elapsed=sj_mine_route(&view,view.mine.section).offset+view.mine.step;
         }
         for (unsigned i = 0; i < view.count; ++i) {
             sj_player_t *p = &view.players[i];

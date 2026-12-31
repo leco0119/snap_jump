@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Replay all three crashes and recoveries through native SJ v7 snapshots on 2–6 seats."""
+"""Replay all three crashes and recoveries through native SJ v8 snapshots on 2–6 seats."""
 
 import tempfile
 import zlib
@@ -22,9 +22,10 @@ def malformed(packet):
     # The first actor starts at byte 32. Repair the CRC to exercise the
     # native field checks, not just the transport envelope.
     for name, offset, value in (
-        ("old version", 2, 6), ("track position", 11, 1), ("hit outside retry", 22, 1),
+        ("old version", 2, 7), ("track position", 11, 1), ("hit outside retry", 22, 1),
         ("section zero", 27, 0), ("section past exit", 27, 4), ("wrong checkpoint", 27, 2),
-        ("reserved", 28, 1), ("roster", 31, 0), ("pedal direction", 37, 3),
+        ("early hoist", 28, 1), ("bad hoist", 28, 2), ("reserved", 29, 1),
+        ("roster", 31, 0), ("pedal direction", 37, 3),
         ("pedal charge", 38, 7), ("flight clock", 39, 31), ("self assist", 40, 1),
     ):
         body = bytearray(packet[:-4])
@@ -83,8 +84,8 @@ def replay(host, codec, count):
             check(False, f"accepted malformed {name}")
 
     crashes = restarts = smooth = blended = 0
-    impacts = [(2, 0, 1, 2), (6, 1, 4 if count > 2 else 0, 2),
-               (count+7, 1 << (count-1), 0, 1 << (count-2))]
+    impacts = [(2, 0, 1, 2), (6, 2, 1 << (3%count) if count > 2 else 0, 1 << (2%count)),
+               (count+7, 2, 0, 1)]
     first = 144 + (count+3)*54 + 24
     offsets = (0, first, first*2 + 2*54)
     high = [0] * count
@@ -97,7 +98,9 @@ def replay(host, codec, count):
         m, old = state["mine"], before["mine"]
         packet = codec.pack_bytes()
         section = m["section"]
-        check(packet[:4] == b"SJ\x07\x0b" and packet[27] == section, "wrong snapshot format")
+        check(packet[:4] == b"SJ\x08\x0b" and packet[27] == section and packet[28] == m["rotating"],
+              "wrong snapshot format")
+        check(m["order"] == [(p+section-1)%count for p in range(count)], "wrong cart order")
         check(len(packet) == (67 if count == 2 else 36 + 10 * count), "snapshot size")
         restore(packet, state)
         check(state["active"] == count-1 and state["elapsed"] == offsets[section-1]+m["step"],
@@ -112,10 +115,10 @@ def replay(host, codec, count):
             if section == 1:
                 check(m["source"][0] == 2, "lost P2's wrong boost")
             elif section == 2:
-                check(m["wrong"][0] == 2 and (count == 2 or m["source"][2] == 2),
+                check(m["wrong"][1] == hit[3] and (count == 2 or m["source"][3%count] == hit[3]),
                       "lost takeoff decision behind the wrong pedal")
             else:
-                check(m["wrong"][-1] == 1 << (count-2), "lost final car's missed boost")
+                check(m["wrong"][1] == 1, "lost final car's missed boost")
         elif before["retry"] and not state["retry"]:
             restarts += 1
             check(section == restarts and not m["step"] and not any(m["air"] + m["press"] + m["source"]),
@@ -126,13 +129,16 @@ def replay(host, codec, count):
                     check(m["lean"][i] == action and m["press"][i] == 6, f"P{i+1} missed pedal")
                 if action in (3, 4):
                     # At takeoff helpers may press from either side, or both.
+                    x = state["players"][i]["x"]
                     sources = sum(1 << j for j, direction in enumerate(m["action"])
-                                  if (j == i-1 and direction == 1) or (j == i+1 and direction == 2))
+                                  if (state["players"][j]["x"] == x+54 and direction == 1) or
+                                  (state["players"][j]["x"] == x-54 and direction == 2))
                     check(m["air"][i] and m["source"][i] == sources and bool(sources) == (action == 4),
                           f"P{i+1} wrong jump or helper mask")
                     (high if action == 4 else small)[i] += 1
 
-        edge = (old["section"] != section or old["lean"] != m["lean"] or old["source"] != m["source"] or
+        edge = (old["section"] != section or old["rotating"] != m["rotating"] or
+                old["lean"] != m["lean"] or old["source"] != m["source"] or
                 bool(before["retry"]) != bool(state["retry"]) or before["phase"] != state["phase"] or
                 any(bool(a) != bool(b) for a, b in zip(old["air"], m["air"])) or
                 any((a == 6) != (b == 6) for a, b in zip(old["press"], m["press"])))
@@ -152,7 +158,7 @@ def replay(host, codec, count):
 
     # Leave by the normal next-level command. Older wire versions must also
     # carry bit 10 and retain the two chapter masks in the low byte.
-    for code, level in ((85, 1), (87, 5), (88, 6), (89, 7), (90, 8), (MINE_ACTION, 11)):
+    for code, level in ((85, 12), (81, 1), (87, 5), (88, 6), (89, 7), (90, 8), (MINE_ACTION, 11)):
         host.action(code, True)
         state = host.metadata()
         check(state["level"] == level and state["cleared"] == EARLIER | MINE, "lost cross-level marks")
