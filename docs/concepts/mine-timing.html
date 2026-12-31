@@ -52,7 +52,7 @@ footer{padding-top:13px;line-height:1.8}.wide{color:var(--mint);font-weight:700}
  <div class="buttons"><button id="prev" aria-label="上一拍">← 上一拍</button><button id="next" aria-label="下一拍">下一拍 →</button></div>
 </nav>
 <section class="scene">
- <div class="strip"><h2 id="beat"></h2><span class="dim">车尾在左　·　车头在右　·　行进方向 →</span></div>
+ <div class="strip"><h2 id="beat"></h2><span class="dim">过灯后领车转到队尾　·　车头在右 →</span></div>
  <div id="rail"></div>
  <div class="explain" aria-live="polite"><div><strong id="call"></strong><p id="why"></p></div><button id="mistake"></button></div>
 </section>
@@ -70,6 +70,7 @@ const sections=[
 ];
 const colors=['#5bbaff','#ffa358','#9ae987','#ff87a7','#be9aff','#55e5d7'];
 let n=6,section=1,tick=5,wrong=false;
+const hat=position=>(position+section)%n+1;
 // Each column is a static constraint problem. Only ducking cars lend a hand.
 function demand(line,size,t){
  return Array.from({length:size},(_,i)=>line[t-i]||'·');
@@ -104,18 +105,18 @@ function partner(i,d){return i+(d==='←'?1:-1)}
 function note(need,row,trial){
  const help=[],high=[],short=[];
  row.forEach((d,i)=>{
-   if(d==='高')high.push(i+1);
-   if(d==='小')short.push(i+1);
+   if(d==='高')high.push(hat(i));
+   if(d==='小')short.push(hat(i));
    const p=partner(i,d);
-   if(need[i]==='低'&&need[p]==='高')help.push((i+1)+' 号帮 '+(p+1)+' 号');
+   if(need[i]==='低'&&need[p]==='高')help.push(hat(i)+' 号帮 '+hat(p)+' 号');
  });
- const id=trial?trial.j+1:0,dir=trial&&trial.changed[trial.j]==='←'?'左':'右';
+ const id=trial?hat(trial.j):0,dir=trial&&trial.changed[trial.j]==='←'?'左':'右';
  $('mistake').disabled=!trial;
- $('mistake').textContent=wrong?'恢复正确分工':'试试让 '+id+' 号压错边';
+ $('mistake').textContent=!trial?'这拍没有压反风险':wrong?'恢复正确分工':'试试让 '+id+' 号压错边';
  $('call').parentNode.parentNode.classList.toggle('bad',wrong);
  if(wrong){
   $('call').textContent=id+' 号压向了'+dir+'边！';
-  $('why').textContent=trial.errors.map(i=>(i+1)+(need[i]==='高'?' 号借不到力，跳不过高石':' 号被顶高，会撞到棚顶')).join('。')+'。';
+  $('why').textContent=trial.errors.map(i=>hat(i)+(need[i]==='高'?' 号借不到力，跳不过高石':' 号被顶高，会撞到棚顶')).join('。')+'。';
  }else{
   $('call').textContent=[high.length?high.join('、')+' 号要高跳':'',short.length?short.join('、')+' 号只能小跳':''].filter(Boolean).join('，')||'低头过梁，先看下一节车';
   $('why').textContent=help.length?help.join('，')+'。'+(trial&&trial.errors.length===2?'中间的人压反，一次就坑了两位队友。':'队友起跳后，等自己的帽子过梁再松手。'):
@@ -136,7 +137,7 @@ function diagram(need,row,errors){
  }
  a+='<rect y="192" width="1040" height="73" fill="#1c1835"/><rect y="190" width="1040" height="7" fill="#a69ec3"/><rect y="197" width="1040" height="14" fill="url(#sleep)"/>';
  for(let i=0;i<n;i++){
-  const c=colors[i],d=row[i],v=need[i],bad=errors.includes(i),duck=v==='低',x=X(i);
+  const c=colors[hat(i)-1],d=row[i],v=need[i],bad=errors.includes(i),duck=v==='低',x=X(i);
   const label=({高:'高石',小:'矮棚',低:'低梁','·':'平轨'})[v];
   const act=duck?(d==='→'?'低头向右':'低头向左'):v==='·'?'直行':v+'跳';
   const tone=bad?'#ff9b92':v==='高'?'#ffce72':v==='小'?'#7eebcf':'#ded4ff';
@@ -149,7 +150,7 @@ function diagram(need,row,errors){
   a+='<g transform="translate(0 '+(-rise(i))+')">';
   const lean=duck?(d==='←'?-1:1):0;
   a+='<g stroke="#16142f" stroke-width="4"><g transform="translate('+(lean*13)+' '+(duck?11:0)+') rotate('+(lean*19)+' 0 133)"><rect x="-27" y="110" width="54" height="41" rx="14" fill="'+c+'"/><rect x="-19" y="117" width="38" height="22" rx="10" fill="#1e2548"/><path d="M-8 124v8m16-8v8" stroke-linecap="round" stroke="#fff3ce"/></g><circle cx="-25" cy="181" r="10" fill="#b7b3ce"/><circle cx="25" cy="181" r="10" fill="#b7b3ce"/><path d="M-44 147H44L36 177H-36Z" fill="'+c+'"/><rect x="-47" y="143" width="94" height="8" rx="3" fill="#fff3ce"/></g>';
-  a+=text(0,171,i+1,20,'#1d1738',850)+'</g>'+text(0,242,bad?(v==='高'?'撞石！':'撞顶！'):act,18,tone)+'</g>';
+  a+=text(0,171,hat(i),20,'#1d1738',850)+'</g>'+text(0,242,bad?(v==='高'?'撞石！':'撞顶！'):act,18,tone)+'</g>';
  }
  $('rail').innerHTML=a+'</svg>';
 }
@@ -164,7 +165,7 @@ function render(){
  for(const [id,k] of [['sections',section],['counts',n-2]])Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)));
  const score=document.createElement('div');score.className='score';
  score.style.gridTemplateColumns='48px repeat('+len+',minmax(42px,1fr))';
- score.innerHTML='<div class="labels"><span>拍</span>'+row.map((_,i)=>'<span style="color:'+colors[i]+'">'+(i+1)+' 号</span>').join('')+'</div>';
+ score.innerHTML='<div class="labels"><span>拍</span>'+row.map((_,i)=>'<span style="color:'+colors[hat(i)-1]+'">'+hat(i)+' 号</span>').join('')+'</div>';
  for(let t=0;t<len;t++){
    const b=document.createElement('button'),solution=assign(demand(line,n,t));
    b.setAttribute('aria-pressed',String(t===tick));

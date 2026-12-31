@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>两个人玩完前三章要多久？ · 咔嗒一起跳</title>
+  <style>
+    :root{
+      --background:#fffefa;--foreground:#22314a;--destructive:#b42334;
+      --viz-series-1:#3799ed;--viz-series-2:#ff9139;--viz-series-3:#44c88c;
+      --yellow:#ffce45;--green:#20845a;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f4e5;color:var(--foreground);
+      font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+    main{max-width:790px;margin:auto;padding:clamp(12px,3vw,28px)}
+    .intro{margin-bottom:18px}
+    .intro span{font-size:14px;font-weight:700;letter-spacing:.08em;color:#226556}
+    h1{font-size:clamp(24px,5vw,32px);line-height:1.3;margin:6px 0}
+    h2{font-size:18px;margin:0}
+    p{font-size:15px;line-height:1.65;color:#41536a;margin:0}
+    main>div{background:var(--background);border:2px solid var(--foreground);border-radius:20px;
+      padding:clamp(12px,2.5vw,22px);box-shadow:0 4px var(--foreground)}
+    .viz-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+    .text-small{font-size:14px;color:#42566e}
+    .btn{color:inherit;cursor:pointer;background:var(--background);border:1px solid #9aa8af;
+      border-radius:10px;min-height:40px;min-width:40px;padding:6px 11px;font:inherit;font-weight:650}
+    .btn:hover:enabled{background:#f9f2d4;border-color:var(--foreground)}
+    .btn[aria-pressed="true"],.btn[aria-pressed="true"]:hover{background:var(--yellow);
+      border-color:var(--foreground);box-shadow:0 2px var(--foreground)}
+    .btn:disabled{cursor:default;opacity:.45}
+    :focus-visible{outline:3px solid #1d6eaa;outline-offset:3px}
+    svg{height:auto}
+    :root{--font-size-base:16px;--muted-foreground:#41536a}
+    main{max-width:940px}
+    .text-muted{color:var(--muted-foreground)}
+    .tabular-nums{font-variant-numeric:tabular-nums}
+    .btn{padding:5px 10px}
+    .form-select,.form-range{width:100%;font:inherit;accent-color:#226556}
+    .form-select{padding:6px;color:inherit;border:1px solid #9aa8af;border-radius:8px;background:#fffefa}
+    table{width:100%;border-collapse:collapse;font-size:15px}
+    th,td{padding:6px 4px;border-bottom:1px solid #d6dce0}
+    summary{cursor:pointer;color:#226556}
+    @media(max-width:510px){table{font-size:14px}th,td{padding:5px 2px}}
+    #sj-duo-time { container-type:inline-size; font-variant-numeric:tabular-nums; }
+    #sj-duo-time .time-head { display:flex; align-items:baseline; gap:.35rem 1rem; flex-wrap:wrap;  }
+    #sj-duo-time .time-head h2 { font-size:1.25rem; font-weight:500; }
+    #sj-duo-time .time-controls { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:.5rem 1.6rem; align-items:center; margin:.95rem 0 .5rem; }
+    #sj-duo-time .time-cap {display:flex; justify-content:space-between; gap:.4rem; flex-wrap:wrap; align-items:baseline;}
+    #sj-duo-time .time-id { display:inline-block; min-width:2.2em; color:var(--muted-foreground); }
+    #sj-duo-time .time-win {font-weight:500;white-space:nowrap;}
+    #sj-duo-time .time-chapter {background:color-mix(in srgb,var(--viz-series-1) 8%,transparent);font-weight:500;}
+    #sj-duo-time .time-name {font-weight:400;text-align:left;}
+    #sj-duo-time .time-num {white-space:nowrap;text-align:right;}
+    #sj-duo-time .time-left {text-align:left;}
+    #sj-duo-time .time-note {margin-top:.65rem;display:flex;gap:.4rem 1.2rem;flex-wrap:wrap;}
+    #sj-duo-time .time-more {margin-top:.55rem;}
+    #sj-duo-time .time-more summary {width:fit-content;}
+    #sj-duo-time .time-more[open] summary {margin-bottom:.65rem;}
+    @container (max-width:610px) {
+      #sj-duo-time .time-key {display:none;}
+    }
+    @container (max-width:470px) {
+      #sj-duo-time .time-controls {grid-template-columns:minmax(0,1fr);}
+      #sj-duo-time .time-retries {display:none;}
+      #sj-duo-time .time-id {min-width:1.9em;}
+      #sj-duo-time .time-head {gap:.2rem .65rem;}
+      #sj-duo-time .time-head h2 {font-size:1.13rem;}
+    }
+    @container (max-width:365px) {
+      #sj-duo-time .time-name,#sj-duo-time .time-num,#sj-duo-time .time-left {font-size:calc(var(--font-size-base) * .9);}
+      #sj-duo-time .time-unit {display:none;}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <span>咔嗒一起跳 · 双人试玩估算</span>
+    <h1>两个人玩完前三章要多久？</h1>
+    <p>调节商量时间和重试次数，比较十二关的预计用时。回放列来自双人模拟，停顿与补救次数是设计估算。尚未收集真人首玩数据，第四章另行测试。</p>
+  </header>
+<div id="sj-duo-time" lang="zh-CN">
+  <div class="time-head">
+    <h2>双人通关用时</h2>
+    <h2 id="sj-time-all" aria-live="polite"></h2>
+  </div>
+  <div class="time-controls">
+    <div>
+      <div class="time-cap">
+        <label class="form-label" for="sj-time-talk">看提示、等队友</label>
+        <output id="sj-time-wait" for="sj-time-talk"></output>
+      </div>
+      <input type="range" class="form-range" id="sj-time-talk" min="1" max="12" step="1" value="5">
+    </div>
+    <div>
+      <label class="form-label" for="sj-time-redo">失误后补救或重试</label>
+      <select class="form-select" id="sj-time-redo">
+        <option value="0">一次通过</option>
+        <option value="0.5">较顺利 · 次数减半</option>
+        <option value="1" selected>普通首玩 · 默认次数</option>
+        <option value="1.5">多次磨合 · 次数增加 50%</option>
+      </select>
+    </div>
+  </div>
+  <table class="table table-sm" aria-label="双人各关顺利回放和预计耗时">
+    <thead>
+      <tr>
+        <th class="time-left" scope="col">关卡</th>
+        <th class="time-key time-left" scope="col">关键配合</th>
+        <th class="time-num" scope="col">回放<span class="time-unit">实测</span></th>
+        <th class="time-retries time-num" scope="col">补救次数</th>
+        <th class="time-num" scope="col">预计用时</th>
+      </tr>
+    </thead>
+    <tbody id="sj-time-levels"></tbody>
+    <tfoot id="sj-time-total"></tfoot>
+  </table>
+  <div class="time-note text-muted text-small">
+    <span>预计用时按分、秒显示，单关取整至 5 秒</span>
+    <span>原速回放计至首次过关，每秒 60 步</span>
+  </div>
+  <details class="time-more">
+    <summary class="cursor-interaction">各关估算假设</summary>
+    <table class="table table-sm" aria-label="各关商量、等待次数和补救时间假设">
+      <thead><tr><th scope="col" class="time-left">关卡</th><th scope="col" class="time-num">停下来配合</th><th scope="col" class="time-num">补救次数</th><th scope="col" class="time-num">单次补救</th></tr></thead>
+      <tbody id="sj-time-detail"></tbody>
+    </table>
+    <div class="time-note text-small text-muted">
+      <span>草原 · 重新站位或落水重开</span>
+      <span>邮局 · 原地补救</span>
+      <span>矿山 · 从本段矿灯重试</span>
+    </div>
+  </details>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('sj-duo-time')
+  const get=id=>root.querySelector('#sj-time-'+id)
+  const talk=get('talk'), redo=get('redo')
+  const chapters=['初遇草原','云端邮局','疯狂矿山']
+  // Clean 2P ticks, low/high coordination pauses, low/high corrections, seconds per correction.
+  const rows=[
+    ['1-1','等我一下','两人各跳两道沟',507,1,2,1,3,7],
+    ['1-2','最后一个怎么办？','借肩上墙、升起台阶',492,4,8,1,4,7],
+    ['1-3','先别松脚','两岸交接守板',429,3,5,1,4,8],
+    ['1-4','风车开门','上下分路、守桥接应',544,6,11,2,5,11],
+    ['2-1','第一封信','张网接信、松手投箱',126,2,4,1,3,3],
+    ['2-2','请到下一站','三次弹射、补位传信',1104,7,13,2,6,7],
+    ['2-3','加急邮件','两封信、三轮交叉换位',980,9,16,3,9,8],
+    ['2-4','邮局大忙日','搭肩越杆、回程接包',934,7,13,2,7,10],
+    ['3-1','第一次出发','轮流点跳过障碍',774,1,2,0,2,7],
+    ['3-2','小心脑袋','低头后换向助跳',1044,3,6,1,5,8],
+    ['3-3','别一起跳','轮换车头、分清高低跳',1638,2,3,4,12,10],
+    ['3-4','失控矿车','下坡提速、断轨救援',1446,2,3,5,15,10]
+  ]
+  const secs=f=>(Math.round(f/6)/10).toFixed(1)+' 秒'
+  const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+  const range=(a,b,format=String)=>a===b?format(a):format(a)+'–'+format(b)
+  const num=(s,cls='')=>'<td class="time-num '+cls+'">'+s+'</td>'
+  function redraw(){
+    const pause=Number(talk.value), fraction=Number(redo.value)
+    get('wait').textContent='每次 '+pause+' 秒'
+    talk.setAttribute('aria-valuetext','每次 '+pause+' 秒')
+    const results=rows.map(([id,name,key,frames,a,b,c,d,cost])=>{
+      const min=Math.round(c*fraction),max=Math.round(d*fraction)
+      const estimate=(waits,errors)=>5*Math.round((frames/60+waits*pause+errors*cost)/5)
+      return {id,name,key,frames,a,b,min,max,cost,low:estimate(a,min),high:estimate(b,max)}
+    })
+    const sum=(group,k)=>group.reduce((total,r)=>total+r[k],0)
+    const span=group=>range(sum(group,'low'),sum(group,'high'),mmss)
+    function totals(group,label,all=false){
+      return '<tr class="time-chapter"><th class="time-left" scope="row">'+label+'</th><td class="time-key"></td>'+
+        num(all?mmss(Math.round(sum(group,'frames')/60)):secs(sum(group,'frames')))+
+        num(range(sum(group,'min'),sum(group,'max')),'time-retries')+num(span(group),'time-win')+'</tr>'
+    }
+    get('levels').innerHTML=chapters.map((chapter,i)=>{
+      const group=results.slice(4*i,4*i+4)
+      return totals(group,chapter)+group.map(r=>
+        '<tr><th class="time-name" scope="row"><span class="time-id">'+r.id+'</span>'+r.name+'</th>'+
+        '<td class="time-key">'+r.key+'</td>'+num(secs(r.frames))+
+        num(range(r.min,r.max),'time-retries')+num(range(r.low,r.high,mmss),'time-win')+'</tr>'
+      ).join('')
+    }).join('')
+    get('total').innerHTML=totals(results,'全部 12 关',true)
+    get('detail').innerHTML=results.map(r=>'<tr><th class="time-left" scope="row">'+r.id+'</th>'+
+      num(range(r.a,r.b)+' 次')+num(range(r.min,r.max)+' 次')+num(r.cost+' 秒')+'</tr>').join('')
+    get('all').textContent='约 '+range(Math.round(sum(results,'low')/60),Math.round(sum(results,'high')/60))+' 分钟'
+  }
+  talk.addEventListener('input',redraw)
+  redo.addEventListener('change',redraw)
+  redraw()
+})()
+</script>
+  <noscript>请在浏览器中启用 JavaScript 查看交互演示。</noscript>
+</main>
+</body>
+</html>

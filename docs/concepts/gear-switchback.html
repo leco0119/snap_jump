@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>从仓库出发，怎么回到仓库上方？ · 咔嗒一起跳</title>
+  <style>
+    :root{
+      --background:#fffefa;--foreground:#22314a;--destructive:#b42334;
+      --viz-series-1:#3799ed;--viz-series-2:#ff9139;--viz-series-3:#44c88c;
+      --yellow:#ffce45;--green:#20845a;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f4e5;color:var(--foreground);
+      font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+    main{max-width:790px;margin:auto;padding:clamp(12px,3vw,28px)}
+    .intro{margin-bottom:18px}
+    .intro span{font-size:14px;font-weight:700;letter-spacing:.08em;color:#226556}
+    h1{font-size:clamp(24px,5vw,32px);line-height:1.3;margin:6px 0}
+    h2{font-size:18px;margin:0}
+    p{font-size:15px;line-height:1.65;color:#41536a;margin:0}
+    main>div{background:var(--background);border:2px solid var(--foreground);border-radius:20px;
+      padding:clamp(12px,2.5vw,22px);box-shadow:0 4px var(--foreground)}
+    .viz-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+    .text-small{font-size:14px;color:#42566e}
+    .btn{color:inherit;cursor:pointer;background:var(--background);border:1px solid #9aa8af;
+      border-radius:10px;min-height:40px;min-width:40px;padding:6px 11px;font:inherit;font-weight:650}
+    .btn:hover:enabled{background:#f9f2d4;border-color:var(--foreground)}
+    .btn[aria-pressed="true"],.btn[aria-pressed="true"]:hover{background:var(--yellow);
+      border-color:var(--foreground);box-shadow:0 2px var(--foreground)}
+    .btn:disabled{cursor:default;opacity:.45}
+    :focus-visible{outline:3px solid #1d6eaa;outline-offset:3px}
+    svg{height:auto}
+    :root{--font-size-base:16px;--muted-foreground:#41536a}
+    main{max-width:940px}
+    .text-muted{color:var(--muted-foreground)}
+    .tabular-nums{font-variant-numeric:tabular-nums}
+    .btn{padding:5px 10px}
+    #sj-gear-plan {
+      --paper:var(--background);--ink:var(--foreground);
+      --line:color-mix(in srgb,var(--foreground) 62%,var(--background));
+      --iron:color-mix(in srgb,var(--foreground) 19%,var(--background));
+      --grid:color-mix(in srgb,var(--foreground) 7%,var(--background));
+      --cold:var(--viz-series-1);--warm:var(--viz-series-2);--go:var(--viz-series-3);
+      --paint:color-mix(in srgb,var(--warm) 47%,var(--paper));
+      --bluepaint:color-mix(in srgb,var(--cold) 46%,var(--paper));
+      --safety:color-mix(in srgb,var(--yellow) 65%,var(--paper));
+      container-type:inline-size;
+    }
+    #sj-gear-plan .fg-head {display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem .9rem;}
+    #sj-gear-plan .fg-top {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.4rem;margin:.7rem 0}
+    #sj-gear-plan .fg-steps {display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.75rem}
+    #sj-gear-plan .fg-layout {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;gap:1rem}
+    #sj-gear-plan .fg-side {display:grid;gap:1rem}
+    #sj-gear-plan .fg-map {display:block;width:100%;height:auto}
+    #sj-gear-plan .fg-near {display:block;width:100%;height:auto;border-radius:12px;overflow:hidden}
+    #sj-gear-plan .fg-label {display:flex;align-items:center;justify-content:space-between;margin-bottom:.35rem;gap:.3rem;flex-wrap:wrap}
+    #sj-gear-plan .fg-notes {display:grid;gap:.85rem;align-content:start}
+    #sj-gear-plan .fg-note {display:flex;gap:.55rem;align-items:flex-start}
+    #sj-gear-plan .fg-note:before {content:"";display:block;flex:none;background:var(--team);width:.66rem;height:.66rem;border-radius:50%;margin-top:.39rem}
+    #sj-gear-plan .fg-note strong {font-weight:500}
+    #sj-gear-plan .fg-note span {display:block;margin-top:.15rem}
+    #sj-gear-plan .fg-call {font-weight:500}
+    #sj-gear-plan .fg-svgtext {font-size:18px;font-weight:500;fill:var(--ink);text-anchor:middle}
+    #sj-gear-plan .fg-overtext {font-size:52px;font-weight:500;fill:var(--ink)}
+    #sj-gear-plan .fg-block {fill:var(--iron);stroke:var(--line);stroke-width:2;stroke-linejoin:round}
+    #sj-gear-plan .fg-route {fill:none;stroke:var(--line);stroke-width:4;stroke-dasharray:7 8;stroke-linecap:round;marker-end:url(#fg-arrow)}
+    #sj-gear-plan .fg-mini {fill:none;stroke:var(--line);stroke-width:12;stroke-linejoin:round}
+    @container(max-width:590px){
+      #sj-gear-plan .fg-layout {grid-template-columns:1fr;gap:.8rem}
+      #sj-gear-plan .fg-side {grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:.8rem;align-items:center}
+      #sj-gear-plan .fg-notes {gap:.44rem}
+      #sj-gear-plan .fg-note {gap:.4rem}
+      #sj-gear-plan .fg-call {flex-basis:100%}
+      #sj-gear-plan .fg-overtext {font-size:72px}
+      #sj-gear-plan .fg-top {gap:.2rem}
+    }
+    @container(max-width:365px){
+      #sj-gear-plan .fg-side {grid-template-columns:1fr 1fr;gap:.5rem}
+      #sj-gear-plan .fg-overtext {font-size:88px}
+      #sj-gear-plan .fg-note {font-size:calc(var(--font-size-base) * .92)}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <span>咔嗒一起跳 · 齿轮工厂</span>
+    <h1>从仓库出发，怎么回到仓库上方？</h1>
+    <p>切换人数，依次查看七个场景。看全图里的方框怎样移动，再看两组人在哪里分开、怎样重新会合。这是 4-1 的路线草图，碰撞边缘和升降时机以模拟器为准。</p>
+  </header>
+<div id="sj-gear-plan" lang="zh-CN">
+  <div class="fg-head"><h2>4-1　你下我上</h2><span class="text-small text-muted">齿轮工厂 · 路线草图</span></div>
+  <div class="fg-top">
+    <div role="group" class="viz-controls" aria-label="队伍人数" id="fg-size">
+      <button type="button" class="btn" data-n="2" aria-pressed="true">2 人</button>
+      <button type="button" class="btn" data-n="3" aria-pressed="false">3 人</button>
+      <button type="button" class="btn" data-n="4" aria-pressed="false">4 人</button>
+      <button type="button" class="btn" data-n="5" aria-pressed="false">5 人</button>
+      <button type="button" class="btn" data-n="6" aria-pressed="false">6 人</button>
+    </div>
+    <span class="fg-call" id="fg-scene" aria-live="polite"></span>
+  </div>
+  <div class="fg-layout">
+    <div>
+      <div class="fg-label"><span>全队共享视野</span><span class="text-small text-muted tabular-nums">480 × 480</span></div>
+      <svg id="fg-close" class="fg-near" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="双吊台换层剖面图">
+        <defs>
+          <pattern id="fg-tiles" width="80" height="64" patternUnits="userSpaceOnUse">
+            <rect width="80" height="64" fill="var(--paper)"/>
+            <path d="M0 64V0H80" fill="none" stroke="var(--grid)" stroke-width="3"/>
+            <circle cx="7" cy="7" r="2.2" fill="var(--iron)"/>
+          </pattern>
+          <pattern id="fg-hazard" width="26" height="16" patternUnits="userSpaceOnUse">
+            <rect width="26" height="16" fill="var(--safety)"/>
+            <path d="M-4 16L9 0M22 16L35 0" stroke="var(--line)" stroke-width="8"/>
+          </pattern>
+          <pattern id="fg-girder" width="54" height="36" patternUnits="userSpaceOnUse">
+            <path d="M0 0L27 36L54 0" fill="none" stroke="var(--iron)" stroke-width="6"/>
+          </pattern>
+          <marker id="fg-arrow" viewBox="0 0 14 14" refX="11" refY="7" markerWidth="16" markerHeight="16" orient="auto" markerUnits="userSpaceOnUse">
+            <path d="M2 1L11 7L2 13" stroke="var(--line)" fill="none" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <g id="fg-wheel" fill="var(--paper)" stroke="var(--line)">
+            <circle r="21" stroke-width="3"/><circle r="14" fill="var(--iron)" stroke-width="2"/>
+            <path d="M-13 0H13M0-13V13" stroke-width="4"/><circle r="5" stroke-width="2"/>
+          </g>
+          <g id="fg-gear" fill="none" stroke="var(--iron)">
+            <circle r="65" stroke-width="18" stroke-dasharray="14 11.525"/><circle r="54" stroke-width="16"/>
+            <path d="M-50 0H50M0-50V50M-36-36L36 36M-36 36L36-36" stroke-width="9"/>
+            <circle r="16" stroke-width="9" fill="var(--paper)"/>
+          </g>
+          <g id="fg-crate" stroke="var(--line)" stroke-width="2.8" stroke-linejoin="round">
+            <rect x="-27" y="-54" width="54" height="54" rx="4" fill="var(--paint)"/>
+            <path d="M-21-47L21-6M21-47L-21-6" stroke-width="7"/>
+            <path d="M-21-47L21-6M21-47L-21-6" stroke-width="3" stroke="var(--safety)"/>
+            <circle cy="-27" r="8" fill="var(--safety)"/>
+          </g>
+          <g id="fg-hat" stroke="var(--ink)" stroke-width="2.2" stroke-linejoin="round">
+            <path d="M-9-9V-2H-14M8-9V-2H13" fill="none" stroke-width="4" stroke-linecap="round"/>
+            <rect x="-14" y="-34" width="28" height="27" rx="7" fill="var(--paper)"/>
+            <path d="M-14-34Q-14-49 0-49Q14-49 14-34L17-33V-29H-17V-33Z" fill="currentColor"/>
+            <path d="M-3-49V-39H3V-49Z" fill="var(--paper)"/>
+            <path d="M-14-22L-17-15M14-22L17-15" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+        </defs>
+        <rect width="480" height="480" fill="var(--paper)"/>
+        <g id="fg-world">
+          <rect width="1184" height="960" fill="url(#fg-tiles)"/>
+          <g stroke="var(--iron)" fill="none" stroke-width="12">
+            <path d="M34 960V710Q34 681 62 681H365V552H1093V781H1184"/>
+            <path d="M0 116H275Q299 116 299 142V232H613V697H425V960"/>
+          </g>
+          <g>
+            <use href="#fg-gear" transform="translate(153 606) scale(1.26)"/>
+            <use href="#fg-gear" transform="translate(266 524) scale(.74)"/>
+            <use href="#fg-gear" transform="translate(568 772) scale(.88)"/>
+            <use href="#fg-gear" transform="translate(646 466) scale(1.22)"/>
+            <use href="#fg-gear" transform="translate(890 617) scale(.55)"/>
+            <use href="#fg-gear" transform="translate(1127 748) scale(.82)"/>
+            <use href="#fg-gear" transform="translate(318 144) scale(.83)"/>
+          </g>
+          <path d="M0 830H280L508 666H732V694H516L288 858H0Z" class="fg-block"/>
+          <path d="M0 833H280L508 669H732" fill="none" stroke="var(--line)" stroke-width="6"/>
+          <path d="M290 837L512 677" stroke="var(--line)" stroke-width="5" stroke-dasharray="7 8"/>
+          <path d="M1066 666H1184V691H1066Z M702 830H1184V854H702Z" class="fg-block"/>
+          <path d="M702 854H1184V960H702Z M0 858H279V960H0Z M508 694H732V720H508Z" fill="url(#fg-girder)"/>
+          <path d="M0 210H235V235H0Z" class="fg-block"/>
+          <path d="M44 210V134H110V210" fill="var(--bluepaint)" stroke="var(--line)" stroke-width="4"/>
+          <path d="M60 132V75L116 88L60 108" stroke="var(--line)" stroke-width="4" stroke-linejoin="round" fill="var(--safety)"/>
+          <text x="154" y="138" class="fg-svgtext">屋顶出口</text>
+          <g id="fg-stairs"></g>
+          <g id="fg-lift"></g>
+          <g id="fg-arrows"></g>
+          <g id="fg-crew"></g>
+        </g>
+        <path d="M0 365H480V480H0Z" fill="var(--paper)" opacity=".83"/>
+        <path d="M0 365H480" stroke="var(--line)" stroke-dasharray="4 6"/>
+        <g fill="none" stroke="var(--iron)" stroke-width="2">
+          <circle cx="62" cy="433" r="27"/><circle cx="240" cy="418" r="27"/><circle cx="418" cy="433" r="27"/>
+        </g>
+        <path d="M73 433H51M61 423L51 433L61 443M240 429V407M230 417L240 407L250 417M407 433H429M419 423L429 433L419 443" fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="1.5" y="1.5" width="477" height="477" rx="12" fill="none" stroke="var(--cold)" stroke-width="3"/>
+      </svg>
+    </div>
+    <div class="fg-side">
+      <div>
+        <div class="fg-label"><span>全图</span><span class="text-small text-muted">方框为当前视野</span></div>
+        <svg class="fg-map" viewBox="-12 -12 1208 984" role="img" aria-label="从左下角向右上走，经过右边双吊台，再折回到左上角出口" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0" y="0" width="1184" height="960" rx="24" fill="var(--grid)"/>
+          <path d="M0 830H280L508 666H732M714 830H1184M1066 666H1184M0 210H235" class="fg-mini" stroke-width="17"/>
+          <path d="M212 286H350M316 362H472M438 438H598M554 514H714M678 590H854" class="fg-mini"/>
+          <g fill="none" stroke="var(--iron)" stroke-width="10">
+            <path d="M812 830V542H1008V830M788 830L891 666"/>
+          <path d="M114 786H248L478 620H648M838 610L247 175H145" stroke-dasharray="17 18"/>
+          </g>
+          <path d="M413 623L478 620L458 675M301 163L247 175L268 229" fill="none" stroke="var(--line)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M61 206V59L162 89L61 122Z" fill="var(--safety)" stroke="var(--line)" stroke-width="10" stroke-linejoin="round"/>
+          <text class="fg-overtext" x="188" y="106">出口</text>
+          <text class="fg-overtext" x="39" y="753">起点</text>
+          <g id="fg-small"></g>
+          <rect id="fg-finder" width="480" height="480" rx="14" fill="var(--cold)" fill-opacity=".06" stroke="var(--cold)" stroke-width="15"/>
+        </svg>
+      </div>
+      <div class="fg-notes" aria-live="polite">
+        <div class="fg-note" style="--team:var(--warm)"><div><strong id="fg-team-a"></strong><span id="fg-do-a"></span></div></div>
+        <div class="fg-note" style="--team:var(--cold)"><div><strong id="fg-team-b"></strong><span id="fg-do-b"></span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="fg-steps" id="fg-steps" role="group" aria-label="沿路线查看分工">
+    <button type="button" class="btn" data-step="0">1 起点</button>
+    <button type="button" class="btn" data-step="1">2 上坡</button>
+    <button type="button" class="btn" data-step="2">3 下井</button>
+    <button type="button" class="btn" data-step="3">4 换层</button>
+    <button type="button" class="btn" data-step="4">5 接人</button>
+    <button type="button" class="btn" data-step="5">6 折返</button>
+    <button type="button" class="btn" data-step="6">7 出口</button>
+  </div>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('sj-gear-plan')
+  const get=id=>root.querySelector('#fg-'+id)
+  const poses=[
+    [0,480,'合力起步　↗','在前面顶住货箱','从后面一起向右推'],
+    [486,338,'来到坡顶　→','把箱子稳在卡槽前','借肩或跳过箱子，先去井口'],
+    [704,476,'先看落点　↓','等右台站好，再把箱子推入槽','从两台之间跳下，站到右台'],
+    [704,476,'同一根钢索　↓ ↑','随箱下降，给炉子送货','升到高处，往右走去踩动力板'],
+    [704,476,'斜轨接人　↗','乘斜车回到高处，准备向左跳','踩住动力板，等斜车到顶再松脚'],
+    [510,318,'折返登高　↖','回头向左跳上检修梯','跟上队友，一起往左上走'],
+    [0,0,'回到仓库上方　⚑','到屋顶平台等待','全员到门口，一起出厂']
+  ]
+  const rect=(x,y,w,h,fill,line='var(--line)',r=3)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+line+'" stroke-width="2"/>'
+  const path=(d,stroke,w,dash='')=>'<path d="'+d+'" fill="none" stroke="'+stroke+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="'+dash+'"/>'
+  const arrow=d=>'<path class="fg-route" d="'+d+'"/>'
+  const use=(name,x,y)=>'<use href="#fg-'+name+'" x="'+x+'" y="'+y+'"/>'
+  const label=(x,y,t)=>'<text x="'+x+'" y="'+y+'" class="fg-svgtext">'+t+'</text>'
+  const plate=(x,y,w,fill)=>rect(x,y,w,16,fill)+rect(x+6,y+16,w-12,6,'var(--iron)')
+  const crate=(x,y)=>use('crate',x,y)
+  const row=(count,centre)=>Array.from({length:count},(_,i)=>centre+(i-(count-1)/2)*36)
+  const stairs=[[212,286,138],[316,362,156],[438,438,160],[554,514,160],[678,590,176]]
+  const incline='M790 830L892 666'
+  let n=2,step=0
+  function draw(){
+    const [cx,cy,title,jobA,jobB]=poses[step]
+    const a=Math.floor(n/2),b=n-a
+    const posA=Array.from({length:a},(_,i)=>i+1),posB=Array.from({length:b},(_,i)=>a+i+1)
+    const leftY=step<3?666:830, rightY=step<3?830:666
+    const carX=step<4?790:step===4?841:892, carY=step<4?830:step===4?748:666
+    const ink='var(--line)',pale='var(--iron)',yellow='url(#fg-hazard)',warm='var(--paint)',blue='var(--bluepaint)'
+    const world=get('world')
+    world.setAttribute('transform','translate('+(-cx)+' '+(-cy)+')')
+    get('finder').setAttribute('x',cx)
+    get('finder').setAttribute('y',cy)
+    get('scene').textContent=title
+    get('team-a').textContent=posA.join('、')+' 号'
+    get('team-b').textContent=posB.join('、')+' 号'
+    get('do-a').textContent=jobA
+    get('do-b').textContent=jobB
+    get('close').setAttribute('aria-label',title+'。'+posA.join('、')+' 号'+jobA+'。'+posB.join('、')+' 号'+jobB)
+    for(const button of root.querySelectorAll('[data-n]'))button.setAttribute('aria-pressed',String(+button.dataset.n===n))
+    for(const button of root.querySelectorAll('[data-step]'))button.setAttribute('aria-pressed',String(+button.dataset.step===step))
+    let lift='',arrows='',crew='',small=''
+    get('stairs').innerHTML=stairs.map(([x,y,w])=>step<5?
+      path('M'+x+' '+y+'h'+w,pale,5,'7 10'):
+      plate(x,y,w,pale)+path('M'+(x+24)+' '+(y+22)+'l28 25 28-25',ink,3)).join('')
+    if(step<5){
+      lift+=path('M812 '+leftY+'V548Q812 523 836 523H985Q1008 523 1008 548V'+rightY,ink,4)
+      lift+=use('wheel',812,544)+use('wheel',1008,544)
+      lift+=path('M900 531h20',ink,6)+path('M910 521v20',ink,6)
+      if(step===4)lift+=path(incline,ink,13)+path(incline,pale,7)+path(incline,ink,3,'3 9')
+      lift+=path('M744 '+(leftY-74)+'V'+leftY+'H890V'+(leftY-74),ink,3)
+      lift+=path('M960 '+(rightY-68)+'V'+rightY+'H1056V'+(rightY-68),ink,3)
+      lift+=plate(732,leftY,170,yellow)
+      lift+=plate(950,rightY,116,blue)
+      if(step>=4)lift+=plate(carX-58,carY,116,warm)
+      if(step>0)lift+=step>=4?rect(850,813,44,15,'var(--go)'):rect(841,817,58,12,'var(--safety)')
+    } else {
+      lift+=plate(834,666,232,blue)
+    }
+    for(const x of row(b,1124)){
+      lift+=rect(x-16,step===4?661:656,32,step===4?6:11,step===4?'var(--go)':'var(--safety)')
+    }
+    if(step<4)lift+=crate(...[[252,830],[752,666],[870,666],[870,830]][step])
+    if(step===0){
+      arrows=arrow('M276 748L405 655')+label(222,708,'合推上坡')
+    }else if(step===1){
+      arrows=arrow('M660 602 Q730 516 797 605')+label(716,507,'先越过货箱')
+    }else if(step===2){
+      arrows=arrow('M848 580Q920 557 922 676V740Q922 771 954 784')
+    }else if(step===3){
+      arrows=arrow('M765 611V734')+arrow('M1026 803V692')+arrow('M1057 595H1138')
+    }else if(step===4){
+      arrows=arrow('M881 710L934 631')+label(1114,588,'按住')+label(779,792,'斜轨')
+    }else if(step===5){
+      arrows=arrow('M866 574Q826 487 768 544')+arrow('M621 444Q564 365 528 410')
+    }else{
+      arrows=arrow('M339 237Q293 136 229 147')
+    }
+    let pins=[]
+    function group(ids,xs,y){
+      ids.forEach((id,i)=>{
+        const x=xs[i],col=id<=a?'warm':'cold'
+        crew+='<g transform="translate('+x+' '+y+')" style="color:var(--'+col+')">'+use('hat',0,0)+
+          '<text y="-11" fill="var(--ink)" text-anchor="middle" font-size="20" font-weight="600">'+id+'</text></g>'
+        pins.push([x,y,col])
+      })
+    }
+    if(step===0||step===1){
+      const x=step===0?206:704,y=step===0?830:666
+      group(posA.concat(posB),Array.from({length:n},(_,i)=>x-i*34),y)
+    }else if(step===2||step===3){
+      group(posA,row(a,790),leftY)
+      group(posB,row(b,1008),rightY)
+    }else if(step===4){
+      group(posA,row(a,carX),carY)
+      group(posB,row(b,1124),661)
+    }else if(step===5){
+      group(posA,row(a,634),514)
+      group(posB,row(b,899),666)
+    }else{
+      group(posA.concat(posB),Array.from({length:n},(_,i)=>42+i*34),210)
+    }
+    small+=rect(732,leftY,170,20,'var(--warm)')+rect(950,rightY,116,20,'var(--cold)')
+    if(step>=4)small+=rect(carX-58,carY,116,20,'var(--warm)')
+    for(const [x,y,col] of pins)small+='<circle cx="'+x+'" cy="'+(y-24)+'" r="19" fill="var(--'+col+')" stroke="var(--paper)" stroke-width="4"/>'
+    get('small').innerHTML=small
+    get('lift').innerHTML=lift
+    get('arrows').innerHTML=arrows
+    get('crew').innerHTML=crew
+  }
+  root.addEventListener('click',e=>{
+    const button=e.target.closest('button')
+    if(!button)return
+    if(button.hasAttribute('data-n'))n=Number(button.dataset.n)
+    else if(button.hasAttribute('data-step'))step=Number(button.dataset.step)
+    else return
+    draw()
+  })
+  draw()
+})()
+</script>
+  <noscript>请在浏览器中启用 JavaScript 查看交互演示。</noscript>
+</main>
+</body>
+</html>
