@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>咔嗒一起跳 · 初遇草原</title>
+<title>咔嗒一起跳 · Snap &amp; Jump</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--ink:#202f4a;--paper:#fffcf2;--gold:#ffce4f;--mint:#82e6bf;--muted:#56647a}
@@ -1397,6 +1397,7 @@ function mailHint(s){
 </div>
 <footer><span><b>单人试玩</b>　<span id="first">A / D 移动，空格跳。点击小人换人。</span></span><span id="second"><b>同键盘协作</b>　J / L 移动，I 跳跃</span></footer>
 </main>
+<!-- SNAP_JUMP_PLAYER -->
 <script>
 'use strict';
 // The web page is an input adapter. All game pixels come from the native Host.
@@ -1520,7 +1521,12 @@ function offline(){
   $('#overlay').hidden=false; $('#resume').hidden=true;
   label($('#overlay span'),'正在重新连接模拟器…');
 }
+let localPlayer=null;
 function send(codes){
+  if(localPlayer){
+    localPlayer.input(codes,fingers);
+    return;
+  }
   ++pending; ++revision;
   // A Host input replaces the whole contact list, even for keyboard commands.
   const body=JSON.stringify({actions:codes.map(code=>({code})),pointers:[...fingers.values()]});
@@ -2515,8 +2521,18 @@ async function frame(){
   }catch{offline();delay=750}
   setTimeout(frame,Math.max(delay,30-(performance.now()-start)));
 }
-send([169,163,164,161]);
-frame();
+if(typeof startSnapJumpPlayer==='function'){
+  localPlayer=startSnapJumpPlayer(ctx,show,error=>{
+    console.error(error);
+    $('#overlay').hidden=false;
+    $('#resume').hidden=true;
+    label($('#overlay span'),'游戏加载失败，请解压后用新版浏览器打开。');
+  });
+  send([169,163,164,161]);
+}else{
+  send([169,163,164,161]);
+  frame();
+}
 </script>
 </body>
 </html>
