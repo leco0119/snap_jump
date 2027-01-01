@@ -60,7 +60,13 @@ def check(runtime, count):
 
     action(LINE)
     line = step(0)
-    assert line["end"] == [6, 0, 0] and line["spring"] == 1
+    crossing = count >= 4
+    start = [1, 6 if crossing else 0, 0]
+    assert line["end"] == [6, 1 if crossing else 0, 0] and line["pos"] == start
+    assert line["spring"] == (0 if crossing else 1)
+    if crossing:
+        assert line["cross"] and not (line["high"] or line["high_net"] or line["soft"])
+        assert line["dest"] == [2, 5, 0]
     keys(JUMP, JUMP)
     step(OPEN)
     keys(0)
@@ -74,13 +80,19 @@ def check(runtime, count):
             step(ticks)
             keys(0)
             step(49 - ticks)
-            start = runtime.metadata()["players"][0]["x"]
+            before = runtime.metadata()["players"][0]["x"]
             assert step(20)["pad"][0] == expected
             x = runtime.metadata()["players"][0]["x"]
-            assert x == (203 if expected else start)
+            assert x == (203 if expected else before)
     else:
         # P3 can reach P1's hat, but only P2 can fly to B.
         action(LINE)
+        if count in (4, 5):
+            # P3 starts at E or between C and D. Walk back to C first.
+            keys(0, 0, LEFT)
+            step(46 if count == 4 else 11)
+            keys(0, 0, 0)
+            step(20)
         keys(JUMP, 0, LEFT | JUMP)
         step(40)
         keys(JUMP, 0, 0)
@@ -114,7 +126,8 @@ def check(runtime, count):
     assert step()["launched"] == 2
     keys(0, LEFT)
     missed = step(82)
-    assert not missed["seals"] and not missed["launched"] and missed["spring"] == 1
+    assert not missed["seals"] and not missed["launched"]
+    assert missed["spring"] == line["spring"] and missed["pos"] == start
     mount()
     keys(JUMP)
     step(OPEN)
@@ -124,7 +137,7 @@ def check(runtime, count):
     assert rider["support"] == -1 and rider["vy"] == -180
     assert not step(21)["seals"]
     hit = step()
-    assert hit["seals"] == 1 and not hit["spring"] and hit["pos"] == [1, 0, 0]
+    assert hit["seals"] == 1 and not hit["spring"] and hit["pos"] == start
     landed = step(65)
     assert not landed["launched"] and landed["pad"][1] == 2
     if count >= 3:
@@ -134,7 +147,10 @@ def check(runtime, count):
         keys(0)
         step(FLIGHT + 1)
         keys(0, 0)
-        assert step(FLIGHT + 1)["pos"] == [3, 0, 0]
+        arrival = step(FLIGHT + 1)
+        assert arrival["pos"] == [3, start[1], 0]
+        if crossing:
+            assert not arrival["high"] and arrival["dest"] == [0, 5, 0]
 
     action(RETURN)
     outgoing = step(0)
@@ -167,7 +183,11 @@ def check(runtime, count):
         assert not step()["armed"]
         assert all(p["vy"] < 0 for p in runtime.metadata()["players"][4:])
         keys(*([0] * count))
-        assert step(60)["box"] == mail["box"]
+        # Until the relief crew hits a knot, stale inputs cannot move
+        # the empty hook, start the clock or count as a boarding jump.
+        waiting = step(60)
+        assert not waiting["reel"]["gear"] and not waiting["box"]["clock"]
+        assert waiting["box"] == mail["box"]
         action(RETURN)
         assert step(0) == outgoing
 

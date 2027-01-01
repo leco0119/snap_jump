@@ -8,4 +8,9 @@ set(RAYLIB_LITE_GAME_DIR "${CMAKE_CURRENT_LIST_DIR}")
 include("${MOSAICO_UTILS_ROOT}/mosaico-tools/cmake/raylib_lite_iris_app.cmake")
 project(snap_jump VERSION 0.1.0)
 raylib_lite_iris_link_game_board()
+# IDF already maps the project and SDK, but this external component also
+# includes __FILE__ in its diagnostics. Keep build-machine paths out of releases.
+idf_component_get_property(recovery_lib esp_mosaico_app_recovery COMPONENT_LIB)
+idf_component_get_property(recovery_dir esp_mosaico_app_recovery COMPONENT_DIR)
+target_compile_options(${recovery_lib} PRIVATE "-fmacro-prefix-map=${recovery_dir}=/esp_mosaico_app_recovery")
 include("${MOSAICO_SYSTEM_UPDATE_CMAKE}")

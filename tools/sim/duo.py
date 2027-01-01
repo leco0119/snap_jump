@@ -66,14 +66,18 @@ class Simulator:
             raise RuntimeError(f"Invalid {self.count}-player module state: {data}")
         mail, old = data.get("mail", {}), self.state.get("mail", {})
         mine, previous = data.get("mine"), self.state.get("mine")
-        self.changed_task = ((mine is not None and previous is not None and
+        meadow_changed = (data["level"] != 3 and data["level"] == self.state.get("level") and
+                          data.get("meadow", {}).get("stage") != self.state.get("meadow", {}).get("stage"))
+        self.changed_task = (meadow_changed or
+                             (mine is not None and previous is not None and
                               (mine["section"] != previous["section"] or
                                (mine["hung"] and not previous["hung"]) or
+                              (mine.get("transfer") and not previous.get("transfer")) or
                                bool(data["retry"]) != bool(self.state["retry"]))) or
                              (mail.get("returning") and not old.get("returning")) or
                              (mail.get("swap") == 1 and old.get("swap") != 1))
         if self.changed_task:
-            self.preview.inputs.begin_transition()
+            self.preview.inputs.begin_transition(directions=meadow_changed)
         self.state = {k: v for k, v in data.items() if k != "raster" and not k.startswith("host_")}
         script = self.stage_scripts.get(data["level"], self.script)
         self.state.update(seq=seq, seat=self.seat, pid=self.pid, demo=script[demo][1] if demo >= 0 else "")

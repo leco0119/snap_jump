@@ -294,17 +294,32 @@ static void drive_crate(sj_game_t *g, int net)
 
 /* A moving wall carries the bodies it reaches on either side. Propagate
  * the displacement through touching neighbours and up each stack. */
-static void displace_line(sj_game_t *g, fg_pose_t box, int side, unsigned gripping, int roll)
+static void displace_line(sj_game_t *g, fg_pose_t box, int side, unsigned gripping, int roll, int travel)
 {
     int shift[SJ_MAX]={0};
     bool hit=false;
+    /* A pusher can only grip through an unbroken row. A resting worker
+     * between the last active pair of hands and the crate transmits that
+     * push. Keep those boots with the moving face without adding force. */
+    int rear=0;
+    if (travel>0) {
+        for (unsigned i=0; i<g->count; ++i) {
+            const sj_player_t *p=&g->players[i];
+            int distance=side*(p->x-box.x);
+            if ((gripping&BIT(i)) && distance<rear) rear=distance;
+        }
+    }
     for (unsigned i=0; i<g->count; ++i) {
         const sj_player_t *p=&g->players[i];
+        int distance=side*(p->x-box.x);
         if (roll>0 && (gripping&BIT(i))) {
             shift[i]=roll;
             hit=true;
+        } else if (distance>rear && distance<0 && !p->queued && !(p->keys&(SJ_LEFT|SJ_RIGHT)) &&
+                   (p->contact==SJ_GROUND || p->contact==SJ_DECK)) {
+            shift[i]=travel;
+            hit=true;
         }
-        int distance=side*(p->x-box.x);
         if (distance<0 || distance>UNIT(FG_CRATE+SJ_BODY/2) || base(g,p)==SJ_STAIR ||
             p->y<=lid_height(box,p->x) || p->y>=box.y+box.run+box.rise+UNIT(SJ_HAT)) continue;
         int overlap=side*(side_limit(box,p,side)-p->x);
@@ -356,10 +371,24 @@ void sj_push_line(sj_game_t *g, int side, int shift[SJ_MAX])
     for (unsigned i=0; i<g->count; ++i) g->players[i].x+=side*shift[i];
 }
 
+/* If a trailing teammate pins the shared camera, stop the belt with the
+ * front worker. Otherwise a stationary grip loses contact with the box. */
+static bool room_to_push(const sj_game_t *g, int center, int side, int travel)
+{
+    int edge=UNIT(g->camera+(side>0 ? SJ_SIZE-SJ_EDGE : SJ_EDGE));
+    for (unsigned i=0; i<g->count; ++i) {
+        const sj_player_t *p=&g->players[i];
+        if (p->contact!=SJ_GROUND && p->contact!=SJ_DECK) continue;
+        if (side*(p->x-center)<0 && side*(edge-p->x)<travel) return false;
+    }
+    return true;
+}
+
 static void move_machines(sj_game_t *g)
 {
     sj_factory_t *f=&g->factory;
     int x=fg_car_x(f), y=fg_car_y(f), right=fg_right_y(f);
+    int origin=f->box_x;
     fg_pose_t before=fg_crate_pose(f);
     fg_force_t force=fg_forces(g);
     if (f->phase==SJ_LOAD) {
@@ -376,8 +405,14 @@ static void move_machines(sj_game_t *g)
         /* A rotating contact face can advance farther than the belt.
          * Give that extra displacement only to an already engaged line.
          * Normal walking supplies the belt travel itself. */
-        int roll=side*(ground_limit(after,-side)-ground_limit(before,-side))-abs(after.x-before.x);
-        displace_line(g,after,side,side>0?force.pushers:force.opposing,roll);
+        int travel=side*(ground_limit(after,-side)-ground_limit(before,-side));
+        if (!f->slip_ticks && travel>0 && !room_to_push(g,before.x,side,travel)) {
+            f->box_x=origin;
+            stop_crate(f);
+            return;
+        }
+        int roll=travel-abs(after.x-before.x);
+        displace_line(g,after,side,side>0?force.pushers:force.opposing,roll,f->slip_ticks?0:travel);
     }
     for (unsigned i=0; i<g->count; ++i) {
         sj_player_t *p=&g->players[i];
@@ -474,8 +509,8 @@ void sj_factory_step(sj_game_t *g)
      * exposed corners even when neither the belt nor the feet moved in x. */
     if (g->factory.phase==SJ_LOAD) {
         fg_pose_t box=fg_crate_pose(&g->factory);
-        displace_line(g,box,-1,0,0);
-        displace_line(g,box,1,0,0);
+        displace_line(g,box,-1,0,0,0);
+        displace_line(g,box,1,0,0,0);
     }
     for (unsigned i=0;i<g->count;++i) {
         if (g->players[i].y>=UNIT(FG_LAVA)) sj_factory_hit(g,i);

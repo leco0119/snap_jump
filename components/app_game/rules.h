@@ -18,6 +18,7 @@ static inline int turf(int x)
     return SJ_FLOOR-limit(x-SJ_SLOPE,0,SJ_LEAP-SJ_SLOPE)/3;
 }
 
+enum { SJ_GRAVITY=5 };
 void sj_motion(sj_game_t *game);
 /* Register an actual hazard contact after motion. Multiple seats on the
  * same tick share a single full-room reset, including in practice. */
@@ -34,9 +35,13 @@ sj_contact_t sj_factory_floor(const sj_game_t *game, const sj_player_t *p, int *
 void sj_mine_step(sj_game_t *game);
 void sj_mine_checkpoint(sj_game_t *game, unsigned section);
 void sj_room(sj_game_t *game);
+void sj_meadow_retry(sj_game_t *game, unsigned stage);
+sj_contact_t sj_meadow_floor(const sj_game_t *game, const sj_player_t *p, int *y);
 void sj_mail_init(sj_game_t *game);
 void sj_mail_keys(sj_game_t *game, unsigned seat, unsigned mask);
 void sj_mail_step(sj_game_t *game);
 void sj_parcel_init(sj_game_t *game);
+void sj_reel_step(sj_game_t *game);
+bool sj_parcel_motion(sj_game_t *game, unsigned seat);
 void sj_parcel_step(sj_game_t *game);
 int sj_boundary(const sj_game_t *game, const sj_player_t *p);

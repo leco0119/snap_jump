@@ -1,6 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "rules.h"
+#include "include/factory.h"
+#include "include/freight.h"
+#include "include/switch.h"
 #include <stdlib.h>
+
+/* Read actual supports, not assigned teams. The same tower is a valid
+ * passenger load or brake weight but counts as one shoe on a pedal. */
+bool sj_stacked_on_pad(const sj_game_t *g,unsigned seat)
+{
+    if (seat>=g->count || g->retry || g->won || g->players[seat].contact!=SJ_SHOULDER)
+        return false;
+    unsigned root=seat;
+    for (unsigned depth=0;depth<g->count && g->players[root].contact==SJ_SHOULDER;++depth) {
+        root=(unsigned)g->players[root].support;
+        if (root>=g->count) return false;
+    }
+    const sj_player_t *base=&g->players[root];
+    const sj_works_t *w=&g->works;
+    if (g->level==SJ_FACTORY)
+        return g->factory.phase==SJ_HAUL && base->contact==SJ_HILL &&
+               base->x>=UNIT(FG_PADS) && sj_total(g->factory.buttons)<fg_pads(g);
+    if (g->level==SJ_SWITCH)
+        return w->stage!=SW_SWAP && ((w->held|w->done)&BIT(root));
+    if (g->level!=SJ_FREIGHT) return false;
+    if ((w->stage==FR_SORT || w->stage==FR_OUT) && base->contact==SJ_STAIR)
+        return (w->held&BIT(root)) && sj_total(w->held)<g->count/2;
+    if (base->contact!=SJ_HILL || base->x<UNIT(FR_ROOF_PAD)) return false;
+    if (w->stage==FR_OUT) return w->travel==FR_RISE;
+    return (w->stage==FR_RETURN || w->stage==FR_PICKUP) && !(w->team&BIT(seat));
+}
 
 /* Closest point on the worker's body, in subpixels. Empty corners of the
  * wheel's bounding square are safe, even on a diagonal approach. */

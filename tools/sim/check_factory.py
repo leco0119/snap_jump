@@ -288,6 +288,25 @@ def practice(host, n, seat, early=False):
     return s["state_hash"]
 
 
+def box_top(host, n, duration):
+    """Crossing the crate centre by a few pixels must not recall a helper."""
+    start(host, n, PRACTICE)
+    s = advance(host, 358, RIGHT)
+    assert s['factory']['box'] == s['factory']['slot']
+    advance(host, duration, RIGHT | JUMP)
+    s = advance(host, 540-358-duration, 0)
+    assert not s['retry'] and s['tick'] == 540, (n, duration, s)
+    assert s['players'][0]['floor'] == 3 and s['players'][0]['y'] == 612, (n, duration, s)
+    assert s['factory']['right'].bit_count() == n-n//2, (n, duration, s)
+    # Step back to the orange car and allow the crew to finish the exchange.
+    for t in range(300):
+        s = advance(host, 1, LEFT if s['players'][0]['x'] >= 828 else 0)
+        assert not s['retry'], (n, duration, s)
+        if s['factory']['phase'] == ROOF:
+            break
+    assert s['factory']['phase'] == ROOF, (n, duration, s)
+
+
 def ramp(host):
     """Inspect the actual native frame and cross the inclined lid on foot."""
     def contact(s, offsets):
@@ -388,6 +407,82 @@ def hazard(host, mode, seat):
     assert advance(host, 25)["factory"]["box"] == 252
 
 
+def overload(host, n, seat=None):
+    """Put one extra worker in the shaft and spring back without resetting."""
+    start(host, n, MANUAL)
+    waiting = n//2-1
+    advance(host, 340, *([RIGHT]*n))
+    advance(host, 35, *([0]*waiting + [RIGHT | JUMP]*(n-waiting)))
+    if n == 2:
+        # Exact simultaneous drop from the audit, t=510.
+        s = advance(host, 135, RIGHT, RIGHT)
+    else:
+        s = host.metadata()
+        for t in range(180):
+            keys = [0]*waiting + [RIGHT | (JUMP if p["x"] < 880 and 6 < t%50 < 30 else 0)
+                                  for p in s["players"][waiting:]]
+            s = advance(host, 1, *keys)
+            assert not s["retry"]
+            if s["factory"]["right"].bit_count() == n-waiting:
+                break
+    f = s["factory"]
+    assert f["phase"] == LOAD and f["right"].bit_count() == f["pads"]+1, s
+    if seat is None:
+        seat = min(range(waiting, n), key=lambda i: s["players"][i]["x"])
+    if os.getenv("FACTORY_CAPTURE") and n == 2:
+        (Path(os.environ["FACTORY_CAPTURE"]) / "overload.png").write_bytes(host.frame())
+    for t in range(150):
+        keys = [0]*n
+        if s["players"][seat]["x"] >= 810:
+            keys[seat] = LEFT | (JUMP if not t else 0)
+        s = advance(host, 1, *keys)
+        assert not s["retry"] and s["tick"] > 340, s
+        if not t:
+            assert s["players"][seat]["vy"] < -125
+        if s["factory"]["phase"] == SWAP:
+            break
+    f = s["factory"]
+    assert f["phase"] == SWAP and f["left"] & (1 << seat), s
+    assert f["right"].bit_count() == f["pads"]
+
+
+def practice_return(host, n):
+    """Leave room to dismount a tower before using the return spring."""
+    start(host, n, PRACTICE)
+    advance(host, 358, RIGHT)
+    advance(host, 35, RIGHT | JUMP)
+    s = advance(host, 147, RIGHT)
+    assert s["tick"] == 540 and s["factory"]["right"].bit_count() > s["factory"]["pads"]
+    used = False
+    for _ in range(400):
+        p = s["players"][0]
+        if used:
+            key = LEFT if p["x"] >= 810 and s["factory"]["phase"] == LOAD else 0
+        elif p["x"] <= 973 and p["floor"] == 5:
+            key, used = LEFT | JUMP, True
+        else:
+            key = LEFT if p["x"] > 973 else 0
+        s = advance(host, 1, key)
+        assert not s["retry"], s
+        if s["factory"]["phase"] == ROOF:
+            break
+    assert used and s["factory"]["phase"] == ROOF and s["factory"]["left"] & 1, s
+
+
+def spring_limit(host):
+    """A second tap cannot borrow the same overload, even in the same tick."""
+    for together in (False, True):
+        start(host, 2, MANUAL)
+        advance(host, 340, RIGHT, RIGHT)
+        advance(host, 35, RIGHT | JUMP, RIGHT | JUMP)
+        advance(host, 135, RIGHT, RIGHT)
+        s = advance(host, 1, LEFT | JUMP, LEFT | JUMP if together else 0)
+        if not together:
+            s = advance(host, 1, LEFT, LEFT | JUMP)
+        a, b = s["players"]
+        assert a["vy"] < -125 and b["vy"] == -120, s
+
+
 def manual(host):
     s = start(host, 2, MANUAL)
     assert advance(host, 60, RIGHT, 0)["factory"]["box"] == s["factory"]["box"]
@@ -435,17 +530,25 @@ def main():
             counterpush(host)
             print("Both faces: corner landings, opposition, jump, shove, reverse and stops OK")
             for n in range(2, 7):
+                for duration in (22, 23):
+                    box_top(host, n, duration)
                 force(host, n)
                 first = practice(host, n, 0)
                 for i in range(1, n):
                     practice(host, n, i)
                 practice(host, n, 0, early=True)
                 assert first == practice(host, n, 0)
-                print(f"4-1 {n}P force thresholds, all seats, role swap, camera, contacts and repeat OK")
+                print(f"4-1 {n}P force, all seats, box-top recovery, role swap, camera, contacts and repeat OK")
             for mode in (PRACTICE, MANUAL):
                 for seat in range(2):
                     hazard(host, mode, seat)
             print("Lava: fall from either side, team restart, mode and selection retained OK")
+            for n in range(2, 7):
+                overload(host, n)
+                practice_return(host, n)
+            overload(host, 2, seat=0)
+            spring_limit(host)
+            print("Blue car: overload return for 2-6P, both seats, single boost OK")
             manual(host)
             print("Manual: two pushers, pedal release, diagonal ride, pause and clear OK")
         finally:

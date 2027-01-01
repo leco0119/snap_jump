@@ -2,44 +2,68 @@
 #include "rules.h"
 #include "include/factory.h"
 #include "include/freight.h"
+#include "include/balance.h"
 #include <stdlib.h>
 
 enum {
-    RUN = 51, ACCEL = 12, FALL_ACCEL = 5, LEAP = 125, TAP = 118, TERMINAL = 157,
-    COYOTE = 5, SETTLE = 4, AFTER_LAND = 8, HEADROOM = 55
+    RUN = 51, ACCEL = 12, FALL_ACCEL = SJ_GRAVITY, LEAP = 125, TAP = 118, TERMINAL = 157,
+    COYOTE = 5, SETTLE = 4, HEADROOM = 55,
+    RETURN_SPEED = 210 /* Clear the 164 px shaft and 54 px crate in one arc. */
 };
 
-static void prepare(sj_game_t *g, sj_player_t *p)
+static void prepare(sj_game_t *g, sj_player_t *p, bool spring)
 {
     if (p->splash) --p->splash;
     if (p->landing) --p->landing;
     int direction=!!(p->keys&SJ_RIGHT)-!!(p->keys&SJ_LEFT);
-    if (p->splash>20) direction=0;
+    if (g->level!=SJ_MAIL_LINE && p->splash>20) direction=0;
     /* vx is relative to the carrier. Idle passengers stop sliding at once. */
     bool launched=(g->mail.launched & BIT(p-g->players))!=0;
+    bool thrown=g->mail.returning && g->mail.parcel.swing &&
+                (unsigned)(p-g->players)==sj_parcel_top(g,g->mail.parcel.leg);
     if (!direction && p->contact==SJ_SHOULDER) p->vx=0;
-    else if (!launched || direction) p->vx+=limit(direction*RUN-p->vx,-ACCEL,ACCEL);
-    if (direction) p->face=direction;
+    else if (!thrown && (!launched || direction)) p->vx+=limit(direction*RUN-p->vx,-ACCEL,ACCEL);
+    if (direction && !thrown) p->face=direction;
     if (p->contact!=SJ_AIR) p->grace=COYOTE;
     else if (p->grace) --p->grace;
 
     if (p->queued && p->grace) {
+        if (g->level==SJ_RELAY && g->meadow.stage==1)
+            p->takeoff=p->contact==SJ_GROUND ? SJ_GOLD : p->contact==SJ_BRIDGE ? SJ_TEAL : 0;
         if (g->level==SJ_MEADOW && p->contact!=SJ_SHOULDER) {
             if (p->x<=UNIT(SJ_CREEK+15)) p->takeoff=1;
             else if (p->x>=UNIT(SJ_BANK) && p->x<=UNIT(SJ_LEAP+15)) p->takeoff=2;
         }
-        p->vy=-LEAP;
+        p->vy=spring ? -RETURN_SPEED : -LEAP;
         p->contact=SJ_AIR;
         p->support=-1;
         p->queued=p->grace=p->landing=0;
-        p->short_jump=false;
+        p->short_jump=spring; /* The spring keeps its impulse even on a tap. */
     }
     if (p->queued) --p->queued;
     if (!(p->keys&SJ_JUMP) && p->vy<0 && !p->short_jump) {
         if (p->vy < -TAP) p->vy=-TAP;
         p->short_jump=true;
     }
-    p->vy=limit(p->vy+FALL_ACCEL,launched?-SJ_SPRING_SPEED:-LEAP,TERMINAL);
+    int ascent=g->level==SJ_FACTORY ? RETURN_SPEED : launched ? SJ_SPRING_SPEED : LEAP;
+    p->vy=limit(p->vy+FALL_ACCEL,-ascent,TERMINAL);
+    /* Lift, glide, then fall the last handspan with normal gravity. Keep
+     * normal hat/body collisions throughout. Steering trims up to 22 px
+     * off the drift but cannot cancel the need for a waiting teammate. */
+    const sj_meadow_t *m=&g->meadow;
+    if (g->level==SJ_MILL && m->carrier==(unsigned)(p-g->players)+1 &&
+        m->travel<SJ_MILL_GLIDE) {
+        unsigned t=m->travel;
+        p->vx=sj_mill_wind(m->timer)*SJ_MILL_DRIFT+direction*5;
+        if (t<16) p->vy=-2*(16-(int)t);
+        else if (t<32) p->vy=0;
+        else {
+            /* A jumping catcher may still be holding the rider up near
+             * the end of the glide. Never rush the rest of the descent. */
+            int left=UNIT(SJ_MILL_TOP-SJ_HAT-18)-p->y;
+            p->vy=limit(left/(SJ_MILL_GLIDE-(int)t),0,UNIT(4));
+        }
+    }
 }
 
 /* Resolve the swept horizontal interval against standing bodies. A rider
@@ -51,11 +75,13 @@ static void horizontal(sj_game_t *g, unsigned seat, int *delta)
     int left=UNIT(g->camera+SJ_EDGE), right=UNIT(sj_boundary(g,p));
     if (g->level==SJ_FACTORY) sj_factory_bounds(g,p,&left,&right);
     else if (g->level>=SJ_SWITCH) sj_works_room(g)->bounds(g,p,&left,&right);
-    if (g->level==SJ_MILL && (p->contact==SJ_DECK || (g->lift && p->y<=UNIT(SJ_HIGH)))
+    if (g->level==SJ_MILL && !g->meadow.stage && (p->contact==SJ_DECK || (g->lift && p->y<=UNIT(SJ_HIGH)))
         && p->x>=UNIT(SJ_LEDGE+16)
         && left<UNIT(SJ_LEDGE+16)) left=UNIT(SJ_LEDGE+16);
     if (g->level==SJ_MILL && g->lift && (g->crew&BIT(seat)) && p->y<=UNIT(SJ_HIGH)
         && left<UNIT(SJ_LEDGE)) left=UNIT(SJ_LEDGE);
+    if (g->level==SJ_RELAY && g->meadow.stage==2 && g->meadow.hook==SJ_TEAL)
+        left=sj_balance_left(g,p);
     int carry=p->support>=0 ? delta[p->support] : 0;
     for (unsigned j=0; j<g->count; ++j) {
         const sj_player_t *q=&g->players[j];
@@ -102,6 +128,7 @@ static sj_contact_t surface(const sj_game_t *g, const sj_player_t *p, int *y)
     const int x=p->x/SJ_SUB;
     if (g->level==SJ_FACTORY) return sj_factory_floor(g,p,y);
     if (g->level>=SJ_SWITCH) return sj_works_room(g)->floor(g,p,y);
+    if (g->meadow.stage) return sj_meadow_floor(g,p,y);
     if (g->level==SJ_MEADOW) {
         if (x>SJ_CREEK && x<SJ_BANK) return SJ_AIR;
         if (x>SJ_LEAP && x<SJ_BELL) return SJ_AIR;
@@ -165,7 +192,7 @@ static void descend(sj_game_t *g, unsigned seat)
     /* Follow a grounded carrier down the grass slope, just like walking. */
     bool riding=support>=0 && support==p->support && g->players[support].contact!=SJ_AIR;
     if (slope || riding || (land!=SJ_AIR && p->y+p->vy>=ground)) {
-        if (p->contact==SJ_AIR) p->landing=AFTER_LAND;
+        if (p->contact==SJ_AIR) p->landing=SJ_LANDING_TICKS;
         p->y=ground;
         p->vy=0;
         p->contact=land;
@@ -179,11 +206,17 @@ static void descend(sj_game_t *g, unsigned seat)
 
 void sj_motion(sj_game_t *g)
 {
-    unsigned order[SJ_MAX], rising=0;
+    unsigned order[SJ_MAX], rising=0, hanging=0;
     int delta[SJ_MAX]={0};
+    bool available=fg_return_spring(g);
     for (unsigned i=0; i<g->count; ++i) {
         sj_player_t *p=&g->players[i];
-        prepare(g,p);
+        /* Resolve one foot on the spring per tick, even on simultaneous taps. */
+        bool spring=available && p->contact==SJ_BRIDGE && p->queued &&
+                    (p->keys&(SJ_LEFT|SJ_RIGHT))==SJ_LEFT;
+        if (g->mail.returning && sj_parcel_motion(g,i)) hanging|=BIT(i);
+        else prepare(g,p,spring);
+        if (spring) available=false;
         if (p->vy<0) rising|=BIT(i);
         unsigned j=i;
         while (j && g->players[order[j-1]].y<p->y) {
@@ -192,11 +225,12 @@ void sj_motion(sj_game_t *g)
         }
         order[j]=i;
     }
-    for (unsigned j=0; j<g->count; ++j) horizontal(g,order[j],delta);
+    for (unsigned j=0; j<g->count; ++j)
+        if (!(hanging&BIT(order[j]))) horizontal(g,order[j],delta);
     /* Leading edge first in each direction. Hats are resolved after their
      * owners, so a stack cannot sink into itself or launch its passengers. */
     for (unsigned j=g->count; j-- > 0;)
         if (rising&BIT(order[j])) rise(g,order[j]);
     for (unsigned j=0; j<g->count; ++j)
-        if (!(rising&BIT(order[j]))) descend(g,order[j]);
+        if (!((rising|hanging)&BIT(order[j]))) descend(g,order[j]);
 }

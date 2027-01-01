@@ -12,54 +12,75 @@ TEAMS = {
 }
 
 
-def return_script(count):
+def return_script(count, start):
+    """Plan key edges against the same round-trip clock as the physical rail."""
     teams = TEAMS[count]
     rows = []
 
     def hold(ticks, caption, masks=None):
+        assert ticks >= 0, (count, caption, ticks)
         masks = masks or {}
         keys = tuple(masks.get(i + 1, 0) for i in range(count))
         rows.extend([(keys, caption)] * ticks)
 
-    def mount(top, ticks, caption):
-        hold(ticks, caption, {top: LEFT | JUMP})
-        hold(65 - ticks, caption)
+    def until(tick, caption, masks=None):
+        hold(tick - start - len(rows), caption, masks)
+
+    def board(leg, period, lead):
+        base, top = teams[leg]
+        # Step zero of each trip is the right bumper leaving for the left.
+        departure = ((start + len(rows) + lead + period - 1) // period) * period
+        until(departure-lead, f"{base} 号把搭档托在轨道下，等吊钩靠近")
+        hold(8, f"{top} 号跳起挂住包裹", {top: JUMP})
+        hold(24, "松开跳键，先商量在哪里接人")
+        return departure
+
+    def catch(leg, direction, ticks):
+        base, top = teams[leg]
+        side = "向左追" if direction == LEFT else "向右迎"
+        caption = f"{top} 号再点跳脱钩，{base} 号{side}"
+        hold(4, caption, {top: JUMP, base: direction})
+        hold(ticks-4, caption, {base: direction})
+        hold(36, f"{base} 号在影子里收脚，等搭档坐稳")
 
     hold(35, "大包裹到 F 了！松开跳键，准备搭肩往左送")
-    first, rider = teams[0]
     hold(23, "向右跳上搭档的帽子", {top: RIGHT | JUMP for _, top in teams})
-    hold(45, f"{rider} 号站上 {first} 号，托起大包裹")
+    hold(45, "上层带包，后面的人先给落点让出空间")
 
-    if count in (2, 6):
-        # Miss on purpose. The returning carrier stops against the rider's
-        # body so the recovery jump starts a body width from the hat.
-        hold(7, f"{rider} 号原地起跳", {rider: JUMP})
-        hold(19, f"{first} 号跑早了！", {rider: JUMP, first: LEFT})
-        hold(57, "没接住，包裹掉在原地")
-        hold(28, f"{first} 号回来接人", {first: RIGHT})
-        hold(10, "靠近掉落的包裹")
-        mount(rider, 17, f"{rider} 号重新搭肩，捡回包裹")
-
-    # The right wall gives all rosters the same starting line.
-    hold(30, "先往右退，留足起跳距离", {first: RIGHT})
-    hold(16, "对准横杆，准备一起向左")
     if count == 2:
-        hold(39, "2 号驮着搭档靠近横杆", {first: LEFT})
-        hold(16, "停稳，准备越杆")
+        launch = board(0, 188, 37)
+        until(launch+9, "吊钩比人跑得快，先看看 2 号的位置")
+        until(launch+89, "去程赶不上了，别放！等它回来", {2: LEFT})
+        until(launch+106, "2 号在左边收脚，等吊钩折返")
+        catch(0, RIGHT, 11)
+    else:
+        first, rider = teams[0]
+        launch = board(0, 114, 36)
+        until(launch+10, "看下面的队友，准备去程追接")
+        until(launch+21, f"{first} 号起跑", {first: LEFT})
+        catch(0, LEFT, 22)
 
-    for leg, (base, top) in enumerate(teams):
-        if leg and teams[leg - 1][1] == top:
-            mount(top, 10, f"{top} 号向左换肩，搭到 {base} 号头上")
-        final = leg == len(teams) - 1
-        # The last B-to-A jump is only one pad wide.
-        short = leg == 2
-        run = 23 if short else 44 if final else 32 if leg else 43
-        hold(run, f"{top} 号向左跳过横杆，{base} 号从下面跟上", {top: LEFT | JUMP, base: LEFT})
-        hold(56 - run, f"{base} 号接住搭档", {} if short else {base: LEFT})
-        if final:
-            hold(58, f"{base} 号把大包裹送到 A", {base: LEFT})
-        else:
-            hold(34, f"靠近 {teams[leg + 1][0]} 号，交接大包裹")
+        base, top = teams[1]
+        if top == rider:
+            hold(14, "包裹换肩，上层向左跳到新底座", {top: LEFT | JUMP})
+            hold(53, "新底座接稳")
+        launch = board(1, 134, 23)
+        until(launch+12, "下一棒先让吊钩通过")
+        hold(50 if count >= 5 else 49, f"{base} 号跑到吊钩左边", {base: LEFT})
+        until(launch+79, "回程迎接，准备反向跑")
+        catch(1, RIGHT, 9 if count >= 5 else 10)
 
+        if count >= 5:
+            # The handoff is proximity-based. Let a late stack close the gap.
+            hold(9, "靠近最后一组交货", {base: LEFT})
+            hold(12, "最后一棒接货")
+            if count == 5:
+                hold(14, "3 号换到 2 号肩上", {top: LEFT | JUMP})
+                hold(56, "末棒先站稳")
+            launch = board(2, 112, 8)
+            until(launch+29, "最后一段很短，准备向左追")
+            catch(2, LEFT, 21)
+
+    hold(73, "锁扣合上，把包裹送到 A", {teams[-1][0]: LEFT})
     hold(30, "大包裹送达！")
     return tuple(rows)

@@ -5,27 +5,29 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
-async function layout(page, name) {
-  const toggle = page.locator('button[data-layout="' + name + '"]');
-  await toggle.click();
-  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
-  // Wait for the jump button to settle, including any position transition.
-  await page.locator('.controls [data-bit="4"]').first().click({ trial: true });
+async function layout(page) {
+  await page.locator('.controls [data-corner="left"]').first().click({ trial: true });
   const screens = await page.locator('.screen').evaluateAll(elements => elements.map(screen => {
     const bounds = screen.querySelector('canvas').getBoundingClientRect();
-    return [1, 4, 2].map(id => {
-      const button = screen.querySelector('.controls [data-bit="' + id + '"]');
+    const selectors = ['[data-bit="1"]', '[data-bit="2"]', '[data-corner="left"]', '[data-corner="right"]'];
+    if (screen.querySelectorAll('.controls [data-bit="4"]').length !== 2) throw Error('Expected two jump buttons');
+    return selectors.map((selector, index) => {
+      const button = screen.querySelector('.controls ' + selector);
       const r = button.getBoundingClientRect();
       if (!r.width || !r.height || r.left < bounds.left || r.top < bounds.top ||
-          r.right > bounds.right || r.bottom > bounds.bottom) throw Error('Control outside canvas: ' + id);
-      return { id, x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.left, right: r.right };
+          r.right > bounds.right || r.bottom > bounds.bottom) throw Error('Control outside canvas: ' + selector);
+      const x = r.x + r.width / 2, y = r.y + r.height / 2, scale = 480 / bounds.width;
+      return { id: index + 1, x, y, cx: (x - bounds.x) * scale, cy: (y - bounds.y) * scale, size: r.width * scale };
     });
   }));
   assert.equal(screens.length, await page.locator('canvas').count());
-  for (const [left, jump, right] of screens) {
-    assert(left.right < jump.left && jump.right < right.left, 'Need empty space between hit areas');
-    assert(Math.abs(left.y - right.y) < 2, 'Uneven directions');
-    assert(name === 'triangle' ? jump.y < left.y - 2 : Math.abs(jump.y - left.y) < 2, name);
+  for (const screen of screens) {
+    const expected = [[62.4, 429.6, 91.2], [417.6, 429.6, 91.2], [52, 50, 98], [428, 50, 98]];
+    screen.forEach(({ cx, cy, size }, i) => {
+      const [x, y, diameter] = expected[i];
+      assert.ok(Math.abs(cx - x) < 1 && Math.abs(cy - y) < 1 && Math.abs(size - diameter) < 1,
+        'Touch area drift ' + JSON.stringify(screen[i]));
+    });
   }
   return screens[0];
 }
@@ -70,10 +72,66 @@ async function mailHandoff(page, n) {
   await page.locator('#levels button:first-child[aria-pressed=true]').waitFor();
 }
 
+// Solo Host only. Check both the room tag and the actual touch targets on a
+// narrow viewport. Sorting crates can reach y=421 on the recovery conveyor.
+async function smallScreen(page) {
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const levels = page.locator('#levels button');
+  const counts = page.locator('#counts button');
+  await counts.last().click();
+  await page.waitForFunction(() => state.count === 6 && !pending);
+  for (let level = 1; level <= 16; ++level) {
+    const tag = Math.ceil(level / 4) + '-' + (1 + (level - 1) % 4);
+    await levels.nth(level - 1).click();
+    await page.waitForFunction(id => state.level === id && !pending, level);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), tag);
+    await page.keyboard.press('p');
+    await page.waitForFunction(() => state.phase === 'paused');
+    assert.ok((await page.locator('#overlay span').innerText()).includes(tag), tag);
+    const screen = await page.locator('canvas').boundingBox();
+    await page.locator('canvas').click({position:{x:screen.width*328/480,y:screen.height*403/480}});
+    await page.waitForFunction(() => state.phase === 'playing');
+    await page.locator('canvas').scrollIntoViewIfNeeded();
+    const signs = await page.locator('.controls button:visible .sign').evaluateAll(nodes => {
+      const canvas = document.querySelector('canvas').getBoundingClientRect();
+      return nodes.map(node => {
+        const r = node.getBoundingClientRect(), button = node.closest('button');
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return { top: (r.top - canvas.top) * 480 / canvas.height, hit: hit === button,
+          corner: button.dataset.corner };
+      });
+    });
+    assert.equal(signs.length, level === 9 ? 2 : 4, tag);
+    assert.deepEqual(signs.filter(s => s.corner).map(s => s.corner), ['left', 'right'], tag);
+    for (const sign of signs) {
+      assert.ok(sign.hit, tag + JSON.stringify(sign));
+      if (sign.corner) assert.ok(sign.top < 50, tag);
+      else if (level === 14) assert.ok(sign.top > 421, tag);
+    }
+  }
+  await levels.first().click();
+  await page.waitForFunction(() => state.level === 1 && !pending);
+  await counts.first().click();
+  await page.waitForFunction(() => state.count === 2 && !pending);
+  await page.setViewportSize(desktop);
+}
+
 async function check(page, url) {
   page.setDefaultTimeout(8000);
   await page.goto(url);
   await page.locator('#levels button[aria-pressed=true]:enabled').waitFor();
+  const modes=page.locator('#helpLevels button');
+  assert.equal(await modes.count(),3);
+  assert.equal(await page.locator('#helpLevels [aria-pressed=true]').innerText(),'目标');
+  await page.locator('#levels button').nth(2).click();
+  await page.locator('#levels button:nth-child(3)[aria-pressed=true]').waitFor();
+  await page.waitForFunction(()=>/码头|出口还锁着/.test(document.querySelector('#tip').innerText));
+  await modes.nth(1).click();
+  await page.waitForFunction(()=>document.querySelector('#tip').innerText.includes('另一岸'));
+  await modes.last().click();
+  await page.waitForFunction(()=>!document.querySelector('#tip').innerText.includes('另一岸'));
+  await modes.first().click();
   await page.locator('#levels button').first().click();
   await page.locator('#levels button:first-child[aria-pressed=true]').waitFor();
   const session = await page.context().newCDPSession(page);
@@ -86,16 +144,18 @@ async function check(page, url) {
       [...set.querySelectorAll('.down')].reduce((n, b) => n | Number(b.dataset.bit), 0)));
     assert.deepEqual(masks, masks.map((_, i) => i === seat ? expected : 0), 'Unexpected touch state: ' + masks);
   };
-  const [left, jump, right] = await layout(page, 'triangle');
-  const gap = { id: 1, x: (left.right + jump.left) / 2, y: left.y };
+  const [left, right, upperLeft, upperRight] = await layout(page);
+  const n = await page.locator('canvas').count();
+  const gap = { id: 1, x: (left.x + right.x) / 2, y: left.y };
   await touch('touchStart', gap);
   await touch('touchMove', left);
   await held(0);
+  if (n === 1) await page.waitForFunction(() => !pending && !state.players[0].keys && !state.players[0].vy);
   await touch('touchEnd');
 
   await touch('touchStart', left);
   await held(1);
-  await touch('touchMove', { ...jump, id: left.id });
+  await touch('touchMove', { ...upperLeft, id: left.id });
   await held(1);
   await touch('touchCancel');
   await held(0);
@@ -105,27 +165,38 @@ async function check(page, url) {
   await held(1);
   await touch('touchEnd', right);
   await held(1);
-  await touch('touchStart', left, jump);
+  await touch('touchStart', left, upperRight);
   await held(5);
   // This label comes from the rendered native frame, not the pressed CSS class.
   await page.waitForFunction(() => document.querySelector('#seats button small, section .action')?.textContent === '起跳');
-  await touch('touchEnd', jump);
+  await touch('touchEnd', upperRight);
   await held(1);
   await touch('touchEnd');
   await held(0);
 
-  await touch('touchStart', left);
-  const [, middle, east] = await layout(page, 'row');
-  await held(0);
-  await touch('touchEnd');
-  await touch('touchStart', east, middle);
+  // Trade hands on the jump key. A surviving finger keeps the native key down.
+  for (const [first, second] of [[upperLeft, upperRight], [upperRight, upperLeft]]) {
+    await touch('touchStart', first);
+    await held(4);
+    assert.equal(await page.locator('.controls [data-corner].down').count(), 1);
+    await touch('touchStart', first, second);
+    assert.equal(await page.locator('.controls [data-corner].down').count(), 2);
+    await touch('touchEnd', first);
+    await held(4);
+    assert.equal(await page.locator('.controls [data-corner].down').getAttribute('data-corner'),
+      second === upperLeft ? 'left' : 'right');
+    if (n === 1) await page.waitForFunction(() => !pending && state.players[0].keys === 4);
+    await touch('touchEnd');
+    await held(0);
+    if (n === 1) await page.waitForFunction(() => !pending && state.players[0].keys === 0);
+  }
+  await touch('touchStart', right, upperLeft);
   await held(6);
-  await touch('touchEnd', east);
+  await touch('touchEnd', right);
   await held(4);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await held(0);
   await touch('touchEnd');
-  const n = await page.locator('canvas').count();
   if (n === 1) {
     // A failed frame clears local holds. The next connection also has to stop
     // the native player, even though its original pointer is still down.
@@ -141,7 +212,7 @@ async function check(page, url) {
     await touch('touchEnd');
   }
   for (let seat = 1; seat < n; seat++) {
-    const r = await page.locator('.controls [data-bit="4"]').nth(seat).boundingBox();
+    const r = await page.locator('.screen').nth(seat).locator('.controls [data-bit="4"]').nth(seat % 2).boundingBox();
     await touch('touchStart', { id: 4, x: r.x + r.width / 2, y: r.y + r.height / 2 });
     await held(4, seat);
     await page.waitForFunction(i => document.querySelectorAll('section .action')[i].textContent === '起跳', seat);
@@ -155,9 +226,9 @@ async function check(page, url) {
     return s.players[0].x >= x;
   }, x, { polling: 30, timeout: 3000 });
   await page.waitForFunction(() => document.querySelector('#seats button small, section .action')?.textContent === '待命');
-  await touch('touchStart', east);
+  await touch('touchStart', right);
   await at(139);
-  await touch('touchStart', east, middle);
+  await touch('touchStart', right, upperLeft);
   await at(282);
   await touch('touchEnd');
   await held(0);
@@ -165,13 +236,16 @@ async function check(page, url) {
     const s = await (await fetch('/api/v1/state')).json();
     return (s.crossed & 1) && s.players[0].x > 266;
   }, null, { polling: 60, timeout: 3000 });
+  // A player upgrading with the former layout preference must get both corners.
+  await page.evaluate(() => localStorage.setItem('snap_jump.padLayout', 'row'));
   await page.reload();
-  await page.locator('[data-layout="row"][aria-pressed=true]').waitFor();
-  await layout(page, 'triangle');
+  await page.locator('#levels button[aria-pressed=true]:enabled').waitFor();
+  await layout(page);
   await page.locator('#reset:enabled').click();
   await mailHandoff(page, n);
-  console.log('PASS', url, n, 'screen(s), layout + reload, touch, jump, cancel, blur, creek, mail,',
-    n === 1 ? 'reconnect' : 'independent seats');
+  if (n === 1) await smallScreen(page);
+  console.log('PASS', url, n, 'screen(s), two corners + reload, touch, hand swap, cancel, blur, creek, mail,',
+    n === 1 ? 'reconnect, 16 narrow rooms, six seats, sorter clearance' : 'independent seats');
 }
 
 async function main(urls) {

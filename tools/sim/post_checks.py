@@ -13,7 +13,52 @@ def audit_coop(trace, n, level, report, critical):
         critical.add(t)
         return t
 
-    if level == 6:
+    if level == 6 and n >= 4:
+        high = trace[max(trace)]["mail"]["high"]
+        check(high in (1, 2), "no high route selected")
+        hits = []
+        middle = (2, 3) if n == 6 else (1, n-2)
+        for light, rider, base, x in ((1, 1, 0, 92), (32, n-2, n-1, 388),
+                                      (4, middle[high-1], middle[2-high], 240)):
+            thrown = moment(lambda s, m: m["launched"] & (1 << rider) and
+                            (light != 4 or m["pos"] == [3, 4, 0]), "no rider on this spring")
+            before = trace[thrown-1]
+            critical.add(thrown-1)
+            check(before["players"][rider]["support"] == base and before["mail"]["net"][base] == 12,
+                  "launch without shoulder or full charge")
+            hit = moment(lambda s, m: m["seals"] & light, "missing switch", thrown)
+            p = trace[hit]["players"][rider]
+            check(p["y"] <= 126 and abs(p["x"]-x) <= 26, "remote switch hit")
+            if light == 4:
+                check(before["mail"]["pos"] == [3, 4, 0] and not any(before["mail"]["flight"]),
+                      "middle jump before both letters arrived")
+                check(all(s["mail"]["high"] == high for t, s in trace.items() if t >= hit),
+                      "high letter changed after selection")
+            else:
+                letter = int(light == 32)
+                check(not any(s["mail"]["flight"][letter] for t, s in trace.items() if t < hit),
+                      "letter bypassed an end switch")
+            hits.append([thrown, hit])
+        launch = moment(lambda s, m: m["flight"][high-1] == 30, "missing high toss")
+        landing = launch + 30
+        critical.add(landing)
+        base, pad = (n-1, 6) if high == 1 else (0, 1)
+        catch = trace[landing]
+        if n == 4:
+            x = catch["players"][base]["x"]
+            check(x >= 444 if high == 1 else x <= 36, "high delivery away from the rim")
+        else:
+            rider = 2 if n == 5 else (4 if high == 1 else 1)
+            check(catch["players"][rider]["support"] == base, "missing tower at high catch")
+        check(catch["mail"]["net"][base] == 12 and catch["mail"]["pos"][high-1] == pad,
+              "high delivery without a full net")
+        if n < 6:
+            low = 2-high
+            t = moment(lambda s, m: m["flight"][low] == 18, "missing low pass", hits[2][1])
+            check(not trace[t]["mail"]["high_net"] & (1 << low) and
+                  trace[t+18]["mail"]["pos"][low] == 7-pad, "low pass required a low net")
+        report.update(springs=hits, high=high)
+    elif level == 6:
         hits = []
         for pad, seals in [(1, 1), (3, 5), (5, 21)]:
             rider, base = pad % n, (pad - 1) % n
@@ -31,7 +76,15 @@ def audit_coop(trace, n, level, report, critical):
                           "rider missed the receiving pad", hit)
             critical.add(thrown - 1)
             hits.append([thrown, hit, land])
-        if n in (2, 6):
+        if n == 3:
+            skipped = trace[max(trace)]["mail"]["skip"]
+            for bit, pad in enumerate((1, 3)):
+                t = moment(lambda s, m: m["pos"][0] == pad and m["flight"][0] == 18,
+                           "missing throw after spring")
+                dest = pad + 1 + ((skipped >> bit) & 1)
+                check(all(trace[t+i]["mail"]["dest"][0] == dest for i in range(18)) and
+                      trace[t+18]["mail"]["pos"][0] == dest, "redirected pass after release")
+        if n == 2:
             early = moment(lambda s, m: m["net"][:2] == [12, 12], "missing early attempt")
             miss = moment(lambda s, m: not m["net"][0], "no early release", early)
             m = trace[miss]["mail"]
@@ -107,9 +160,57 @@ def audit_coop(trace, n, level, report, critical):
         turn = moment(lambda s, m: m["returning"], "no parcel")
         check(trace[turn-1]["mail"]["flight"][n//2-1] == 1, "early turnaround")
         critical.add(turn-1)
+        if n >= 3:
+            # Base and operator by leg. Shared riders leave the handle
+            # to a solo carrier when they work on the other crew.
+            crews = {
+                3: [(0, 0), (2, 2)],
+                4: [(3, 2), (1, 0)],
+                5: [(1, 1), (0, 4), (3, 3)],
+                6: [(1, 0), (5, 4), (3, 2)],
+            }[n]
+            prior, changes = 0, []
+            for t, s in trace.items():
+                mail = s["mail"]
+                b, lever = mail.get("box", {}), mail.get("reel")
+                leg = b.get("leg", 0)
+                gear = b.get("gear", lever["gear"] if lever else 0)
+                if lever:
+                    check((lever["base"], lever["top"]) == crews[leg] and lever["gear"] == gear,
+                          "wrong crew or inconsistent stop")
+                    check(t >= turn or (n == 6 and mail["pos"][2] >= 3), "early winding")
+                    check(lever["y"] == (228 if lever["base"] == lever["top"] else 180),
+                          "handle at wrong height")
+                    if b:
+                        check(set(crews[leg]).isdisjoint((b["top"], b["base"])),
+                              "carrier also operating the reel")
+                if gear and gear != prior:
+                    before = trace[t-1]
+                    lever = before["mail"]["reel"]
+                    player = before["players"][lever["top"]]
+                    check(lever["side"] == gear and player["vy"] < 0 and
+                          abs(player["y"]-51-lever["y"]) <= 11, "changed rope without a jump")
+                    changes.append((t, leg, gear))
+                    critical.add(t)
+                prior = gear
+                if not b:
+                    continue
+                old = trace[t-1]["mail"].get("box")
+                if not old:
+                    check(gear == trace[t-1]["mail"].get("reel", {}).get("gear", 0),
+                          "lost preselected stop")
+                    check(b["hook"] == b["rail_left"], "empty hook started away from bumper")
+                elif old["leg"] != leg:
+                    check(not gear and not b["clock"], "retained previous stop")
+                elif old["gear"] and not (old["gate"] or b["gate"]):
+                    check(abs(old["hook"]-b["hook"]) <= 4, "hook teleported across a turn")
+                if b["mode"] == 5:
+                    check(gear, "boarded an idle hook")
+            check([leg for _, leg, _ in changes] == list(range(len(crews))), "missing rope handoff")
+            report["reels"] = changes
         previous = None
         events = []
-        bars = []
+        bars, trips = [], []
         for t in range(turn, max(trace)+1):
             s = trace[t]
             m = s["mail"]
@@ -126,8 +227,25 @@ def audit_coop(trace, n, level, report, critical):
             elif leg != previous[0]:
                 check(leg == previous[0]+1 and previous[2] and not gate and mode in (0,1),
                       "skipped a transfer")
+            if mode == 5:
+                check(not gate and b["hook"] == b["x"] and s["players"][b["top"]]["y"] == 204,
+                      "rider detached from hook")
+            if mode == 2 and not gate and previous[1] != 2:
+                check(previous[1] == 5 and b["x"] < b["bar"] and b["swing"] in (-1, 1),
+                      "release did not come from the hook")
+                trips.append(b["swing"])
+            if mode == 7:
+                check(not gate and s["players"][b["top"]]["support"] == b["base"],
+                      "settling on the wrong hat")
+                if previous[1] != 7:
+                    before = trace[t-1]["mail"]["box"]
+                    check(previous[1] == 2 and before["run"] >= before["run_need"] and
+                          before["landing"] == b["x"], "missed projected catch")
             if gate and not previous[2]:
-                check(mode == 2 and s["players"][b["top"]]["y"] <= 248, "walked through bar")
+                check(previous[1] == 7 and not s["players"][b["base"]]["vx"],
+                      "load was not braked before locking")
+                check(mode == 1 and b["x"] < b["bar"] and
+                      s["players"][b["base"]]["x"] < b["bar"], "no catch beyond bar")
                 bars.append(t)
             if mode == 1:
                 check(s["players"][b["top"]]["support"] == b["base"], "parcel afloat")
@@ -136,7 +254,10 @@ def audit_coop(trace, n, level, report, critical):
             previous = event
         check(len(bars) == (n+1)//2 and mode == 4 and leg == len(bars)-1 and b["x"] == 55,
               "parcel never reached A")
-        if n in (2,6):
-            check(drops == 1 and [e[2] for e in events[:5]] == [0,1,2,3,1],
-                  "missing drop and remount")
-        report.update(parcel=events, bars=bars)
+        if n >= 3:
+            check(trips == [1 if gear == 1 else -1 for _, _, gear in changes],
+                  "wrong approach for selected rope")
+        else:
+            check(trips == [1], "wrong approach")
+        check(not drops, "unexpected dropped load")
+        report.update(parcel=events, bars=bars, passes=trips)

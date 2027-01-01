@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "../../app_game/include/factory.h"
+#include "../../app_game/include/works.h"
 #include <stdlib.h>
 
 /* The camera and all silhouettes below share the native collision geometry.
@@ -120,9 +121,12 @@ static void fg_dock(canvas_t c, int x, int y)
     mail_round(c,x+22,y-134,204,20,4,FG_INK);
     for (int i=0;i<8;++i) mail_line(c,x+34+i*25,y-120,x+42+i*25,y-129,4,FG_YELLOW);
     mail_panel(c,x+78,y-166,92,42,FG_YELLOW);
-    mail_label(c,9,x+100,y-145,4,FG_INK);
-    mail_rect(c,x+118,y-146,12,4,FG_INK);
-    mail_label(c,6,x+148,y-145,4,FG_INK);
+    /* A braced crate leaving the loading bay. */
+    mail_round(c,x+92,y-158,26,26,4,FG_INK);
+    mail_rect(c,x+96,y-154,18,18,FG_YELLOW);
+    for (int d=-1;d<=1;d+=2)
+        mail_line(c,x+96,y-145+d*9,x+113,y-145-d*9,2,FG_INK);
+    fg_arrow(c,x+143,y-145,10,0,FG_INK);
 }
 
 /* A continuous sawtooth conveyor surface follows exactly the same pixel
@@ -173,19 +177,97 @@ static void fg_platform(canvas_t c, int x, int y, int width, uint16_t color)
     for (int k=10;k<width-3;k+=20) mail_dot(c,x+k,y+18,2,FG_STEEL_LIT);
 }
 
+/* A rounded slot measures load, including riders on shoulders. An empty
+ * outline carries the platform colour. Filled weights have a dark grip. */
+static void fg_weight(canvas_t c,int x,int y,bool on,uint16_t color)
+{
+    mail_round(c,x-10,y-9,20,18,4,on?FG_GREEN:color);
+    if (on) mail_round(c,x-6,y-2,12,4,2,FG_INK);
+    else mail_round(c,x-7,y-6,14,12,2,FG_DEEP);
+}
+
+static void fg_weight_row(canvas_t c, int x, int y, unsigned n, unsigned lit, uint16_t color, bool reverse)
+{
+    int start=x-(int)(n-1)*12;
+    mail_round(c,start-15,y-13,(int)n*24+6,26,7,FG_INK);
+    for (unsigned i=0;i<n;++i)
+        fg_weight(c,start+(int)(reverse?n-1-i:i)*24,y,i<lit,color);
+}
+
+/* Round lamps are reserved for the crew arriving at a destination. */
 static void fg_indicators(canvas_t c, int x, int y, unsigned n, unsigned lit, uint16_t color)
 {
     int start=x-(int)(n-1)*12;
-    mail_round(c,start-15,y-14,(int)n*24+6,28,9,FG_INK);
-    for (unsigned i=0;i<n;i++) {
+    mail_round(c,start-15,y-14,(int)n*24+6,28,8,FG_INK);
+    for (unsigned i=0;i<n;++i) {
         int u=start+(int)i*24;
-        mail_dot(c,u,y,9,i<lit?FG_GREEN:color);
-        mail_dot(c,u,y,6,i<lit?FG_GREEN:FG_DEEP);
+        mail_dot(c,u,y,10,i<lit?FG_GREEN:color);
         if (i<lit) {
-            mail_line(c,u-4,y,u-1,y+3,1,FG_INK);
-            mail_line(c,u-1,y+3,u+4,y-3,1,FG_INK);
-        }
+            mail_line(c,u-5,y,u-1,y+4,2,FG_INK);
+            mail_line(c,u-1,y+4,u+5,y-3,2,FG_INK);
+        } else mail_dot(c,u,y,7,FG_DEEP);
     }
+}
+
+/* The brim, number and coat match the workers on the floor. Outlined
+ * hats are still on the approach. Filled hats report a position. */
+static void fg_hat(canvas_t c,int x,int y,unsigned seat,bool filled)
+{
+    uint16_t coat=mail_coats[seat];
+    mail_round(c,x-11,y-10,22,19,6,filled?coat:FG_STEEL_LIT);
+    if (!filled) mail_round(c,x-9,y-8,18,16,4,FG_DEEP);
+    mail_round(c,x-13,y+7,26,3,1,filled?coat:FG_STEEL_LIT);
+    mail_label(c,6+seat,x,y-1,2,filled?FG_INK:FG_WHITE);
+}
+
+static unsigned fg_riders(const sj_game_t *g)
+{
+    unsigned mask=0;
+    for (unsigned i=0;i<g->count;++i)
+        if (sj_stacked_on_pad(g,i)) mask|=1u<<i;
+    return mask;
+}
+
+/* Each lit shoe requires a separate grounded worker. Put stacked hats
+ * beside the missing shoes, clear of the workers and their focus marker. */
+static void fg_shoes(canvas_t c,int x,int y,unsigned count,unsigned pressed,
+                     uint16_t color,unsigned riders)
+{
+    int width=24*(int)count;
+    int extra=riders?26*(int)sj_total(riders)+22:0;
+    bool left=x>SJ_SIZE/2;
+    int panel=x-width/2-(left?extra:0);
+    if (riders) {
+        if (panel<5) panel=5;
+        if (panel+width+extra>SJ_SIZE-5) panel=SJ_SIZE-5-width-extra;
+    }
+    mail_round(c,panel-3,y-14,width+extra+6,28,8,FG_INK);
+    int start=panel+(left?extra:0)+12;
+    if (riders) {
+        int tag=panel+(left?0:width)+13;
+        for (unsigned i=0;i<SJ_MAX;++i) if (riders&(1u<<i)) {
+            fg_hat(c,tag,y,i,true);
+            tag+=26;
+        }
+        int arrow=tag-3;
+        mail_line(c,arrow,y-7,arrow,y+6,1,FG_LIGHT);
+        for (int d=-1;d<=1;d+=2)
+            mail_line(c,arrow,y+6,arrow+6*d,y,1,FG_LIGHT);
+    }
+    for (unsigned i=0;i<count;++i) {
+        int foot=start+24*(int)i;
+        bool down=(pressed&(1u<<i))!=0;
+        int sole=y+(down?5:3);
+        uint16_t ink=down?FG_GREEN:color;
+        mail_round(c,foot-9,sole-15,12,16,3,ink);
+        mail_round(c,foot-9,sole-8,19,9,3,ink);
+        if (!down) {
+            mail_rect(c,foot-6,sole-12,6,10,FG_DEEP);
+            mail_rect(c,foot,sole-5,7,3,FG_DEEP);
+        }
+        mail_rect(c,foot-9,y+8,19,3,down?FG_GREEN:FG_STEEL_LIT);
+    }
+    if (sj_total(pressed)==count) mail_rect(c,start-9,y+8,width-5,3,FG_GREEN);
 }
 
 /* Inverse-map pixels to the box. Use the belt's integer sample locations
@@ -267,8 +349,8 @@ static void fg_elevators(canvas_t c, const sj_game_t *g)
         fg_wheel(c,left,beam,22,g->tick/12,FG_INK,FG_STEEL_LIT,FG_YELLOW);
         fg_wheel(c,right,beam,22,g->tick/12,FG_INK,FG_STEEL_LIT,FG_YELLOW);
         if (f->box_x==FG_SLOT) {
-            fg_indicators(c,left,beam+40,g->count/2,sj_total(f->left),FG_ORANGE);
-            fg_indicators(c,right,beam+40,fg_pads(g),sj_total(f->right),FG_BLUE);
+            fg_weight_row(c,left,beam+40,g->count/2,sj_total(f->left),FG_ORANGE,false);
+            fg_weight_row(c,right,beam+40,fg_pads(g),sj_total(f->right),FG_BLUE,false);
         }
         if (f->phase==SJ_LOAD && f->box_x==FG_SLOT && sj_total(f->right)<fg_pads(g))
             fg_arrow(c,right,high+53+bob(g->tick/4),0,13,FG_BLUE);
@@ -305,9 +387,25 @@ static void fg_elevators(canvas_t c, const sj_game_t *g)
         mail_dot(c,x,high+12,3,on?FG_GREEN:FG_COPPER);
     }
     if (f->phase==SJ_HAUL) {
-        fg_indicators(c,FG_PADS-u+60,high-88,fg_pads(g),sj_total(f->buttons),FG_YELLOW);
+        /* Slot zero is the rightmost button. Match empty shoes to the
+         * raised buttons, even when the middle worker steps off. */
+        unsigned n=fg_pads(g), pressed=0;
+        for (unsigned i=0;i<n;++i)
+            if (f->buttons&(1u<<i)) pressed|=1u<<(n-i-1);
+        int center=FG_PAD_LAST-u-((int)n-1)*SJ_BODY/2;
+        fg_shoes(c,center,high+42,n,pressed,FG_YELLOW,fg_riders(g));
     }
     fg_platform(c,rx,ry,FG_PADS-FG_RIGHT,FG_BLUE);
+    if (fg_return_spring(g)) {
+        /* A green spring and a matching arrow point back over the crate. */
+        int y=ry-96+bob(g->tick/4);
+        mail_round(c,rx-14,y-20,40,40,8,FG_INK);
+        fg_arrow(c,rx+6,y,-10,-11,FG_GREEN);
+        for (int x=rx+7;x<FG_PADS-u-16;x+=20) {
+            mail_line(c,x,ry+20,x+10,ry+7,2,FG_GREEN);
+            mail_line(c,x+10,ry+7,x+20,ry+20,2,FG_GREEN);
+        }
+    }
     if (f->phase<=SJ_EXCHANGE) {
         fg_platform(c,lx,ly,FG_END-FG_LOAD,FG_ORANGE);
         for (int i=0;i<7;i++) mail_line(c,lx+11+i*23,ly+12,lx+17+i*23,ly+5,2,FG_INK);
@@ -344,9 +442,36 @@ static void fg_stairs(canvas_t c, const sj_game_t *g)
     fg_indicators(c,x+65,y+43,g->count,sj_total(g->ready),FG_YELLOW);
 }
 
+/* Draw the selected hat last so it cannot disappear inside a group.
+ * A teammate separated from their nearest neighbour by over a third of
+ * the screen gets a larger pin with a light rim. */
+static void fg_map_people(canvas_t c,const sj_game_t *g,int x,int y,int scale)
+{
+    for (unsigned pass=g->count+1;pass-- > 0;) {
+        if (pass && pass-1==g->active) continue;
+        unsigned i=pass?pass-1:g->active;
+        const sj_player_t *p=&g->players[i];
+        int px=x+p->x/SJ_SUB/scale, py=y+(p->y/SJ_SUB-SJ_HAT/2)/scale;
+        bool alone=true;
+        for (unsigned j=0;j<g->count && alone;++j) {
+            if (j==i) continue;
+            int dx=(p->x-g->players[j].x)/SJ_SUB, dy=(p->y-g->players[j].y)/SJ_SUB;
+            alone=dx*dx+dy*dy>SJ_SIZE*SJ_SIZE/9;
+        }
+        bool focus=i==g->active;
+        if (focus || alone) {
+            mail_dot(c,px,py,focus?9:8,FG_INK);
+            mail_dot(c,px,py,focus?8:7,focus?FG_YELLOW:FG_WHITE);
+        }
+        int radius=focus || alone ? 4 : 3;
+        mail_dot(c,px,py,radius+1,FG_INK);
+        mail_dot(c,px,py,radius,mail_coats[i]);
+    }
+}
+
 static void fg_map(canvas_t c, const sj_game_t *g)
 {
-    enum { SCALE=15, X=382, Y=18, W=SJ_SIZE/SCALE };
+    enum { SCALE=15, X=286, Y=18, W=SJ_SIZE/SCALE };
     mail_panel(c,X-8,Y-8,95,80,FG_DEEP);
     int low=Y+FG_BOTTOM/SCALE, high=Y+FG_HIGH/SCALE, roof=Y+FG_TOP/SCALE;
     int shade=g->factory.phase==SJ_ROOF ? FG_GREEN : FG_STEEL_LIT;
@@ -370,11 +495,7 @@ static void fg_map(canvas_t c, const sj_game_t *g)
     mail_rect(c,x,y+W-2,W,2,FG_WHITE);
     mail_rect(c,x,y,2,W,FG_WHITE);
     mail_rect(c,x+W-2,y,2,W,FG_WHITE);
-    for (unsigned i=g->count;i-- > 0;) {
-        int px=X+g->players[i].x/SJ_SUB/SCALE, py=Y+g->players[i].y/SJ_SUB/SCALE-3;
-        mail_dot(c,px,py,3,FG_INK);
-        mail_dot(c,px,py,2,mail_coats[i]);
-    }
+    fg_map_people(c,g,X,Y,SCALE);
 }
 
 /* Inverse sample the native RLE sprites in one shared local frame. Body,
@@ -446,8 +567,8 @@ static void fg_force(canvas_t c, const sj_game_t *g, fg_force_t force,int needed
 {
     if (!needed) return;
     int count=fg_net(force);
-    int warning=(force.opposing ? 42 : 0)+(g->factory.slip_ticks ? 25 : 0);
-    int w=62+needed*13+warning, left=x-16, top=y-37;
+    int warning=(force.opposing ? 44 : 0)+(g->factory.slip_ticks ? 25 : 0);
+    int w=74+needed*13+warning, left=x-16, top=y-40;
     if (left+w>SJ_SIZE-6) left=SJ_SIZE-6-w;
     /* A rider or someone jumping over the load needs room for their hat. */
     for (unsigned i=0;i<g->count;++i) {
@@ -458,14 +579,13 @@ static void fg_force(canvas_t c, const sj_game_t *g, fg_force_t force,int needed
     }
     if (top<4) top=4;
     uint16_t lit=count>=needed?FG_GREEN:FG_YELLOW;
-    mail_round(c,left,top,w,29,9,FG_INK);
-    mail_round(c,left+2,top+2,w-4,25,7,FG_DEEP);
-    int cy=top+14;
+    mail_round(c,left,top,w,33,9,FG_INK);
+    mail_round(c,left+2,top+2,w-4,29,7,FG_DEEP);
+    int cy=top+16;
     for (int i=0;i<needed;++i) {
         int cx=left+12+13*i;
-        mail_dot(c,cx,cy,5,i<count?lit:FG_STEEL_LIT);
-        if (i>=count) mail_dot(c,cx,cy,3,FG_INK);
-        else mail_rect(c,cx-2,cy-3,3,2,FG_WHITE);
+        for (int d=-1;d<=1;d+=2)
+            mail_line(c,cx-3,cy+d*6,cx+3,cy,2,i<count?lit:FG_STEEL_LIT);
     }
     int end=left+w-warning;
     if (warning) mail_rect(c,end,cy-8,1,17,FG_STEEL_LIT);
@@ -473,20 +593,20 @@ static void fg_force(canvas_t c, const sj_game_t *g, fg_force_t force,int needed
         mail_rect(c,end+6,cy-1,16,3,FG_ORANGE);
         mail_line(c,end+6,cy,end+12,cy-6,1,FG_ORANGE);
         mail_line(c,end+6,cy,end+12,cy+6,1,FG_ORANGE);
-        mail_label(c,5+sj_total(force.opposing),end+32,cy,2,FG_ORANGE);
+        mail_label(c,5+sj_total(force.opposing),end+32,cy,3,FG_ORANGE);
     }
     if (g->factory.slip_ticks) {
         int bounce=g->factory.speed_pct<0 ? bob(g->tick/3)/2 : 0;
         fg_arrow(c,left+w-13,cy+bounce,0,6,FG_ORANGE);
     }
-    if (count<0) mail_rect(c,end-52,cy-1,7,3,FG_ORANGE);
-    if (count) mail_label(c,5+abs(count),end-38,cy,2,lit);
+    if (count<0) mail_rect(c,end-64,cy-1,7,3,FG_ORANGE);
+    if (count) mail_label(c,5+abs(count),end-46,cy,3,lit);
     else {
-        mail_round(c,end-43,cy-7,10,14,4,lit);
-        mail_round(c,end-41,cy-5,6,10,2,FG_DEEP);
+        mail_round(c,end-53,cy-10,15,21,5,lit);
+        mail_round(c,end-50,cy-7,9,15,3,FG_DEEP);
     }
-    mail_line(c,end-28,cy+6,end-22,cy-6,1,FG_STEEL_LIT);
-    mail_label(c,5+needed,end-12,cy,2,FG_WHITE);
+    mail_line(c,end-35,cy+9,end-27,cy-9,1,FG_STEEL_LIT);
+    mail_label(c,5+needed,end-14,cy,3,FG_WHITE);
 }
 
 static void factory_view(canvas_t c, const sj_game_t *g, fg_force_t force)

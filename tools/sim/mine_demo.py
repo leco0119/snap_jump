@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""All three stretches of 3-3. Each frame is a tuple of ordinary seat inputs at 60 Hz."""
+"""Chapter 3 playthroughs. Each frame is a tuple of ordinary seat inputs at 60 Hz."""
 
 LEFT, RIGHT, JUMP = 1, 2, 4
 # Match the arrow prompts on the lead car. Every following car sees the
@@ -35,7 +35,7 @@ def first_script(count):
 
 def order(count, section):
     """Return the zero-based controller seats, from the lead car to the tail."""
-    return tuple((pos + section - 1) % count for pos in range(count))
+    return tuple((pos - (section - 1)) % count for pos in range(count))
 
 
 def _run(count, section, wrong):
@@ -105,21 +105,64 @@ def script(count):
             _run(count, 2, False) + _run(count, 3, False) + end)
 
 
-# Fixed seats for the lesson and finale. One symbol is one *car length*,
+# The lesson and finale. One symbol is one *car length*,
 # including on the fast track where it takes only 48 moving ticks.
-COURSES = {10: ("灯··→", "→高←", "←小→"), 12: ("←小→高←", "→高←小→高←", "→断←小→断←")}
+COURSES = {10: ("灯··→", "→高←", "←小→"), 12: ("←小→高←", "→高←小→高←", "←小→断←小→断←小→断←")}
 MOVES = {**KEY, "灯": RIGHT, "断": JUMP}
 LESSONS = {
     10: ("先低头过灯，再钻过实心梁", "压向双箭头，让同伴借力跳高", "棚下小跳，把重量挪开"),
-    12: ("进洞前先换一次手", "下坡后每拍 0.8 秒", "两处断轨之间只能小跳"),
+    12: ("进洞前先换一次手", "下坡后每拍 0.8 秒", "三道断轨要借力，棚下只能小跳"),
 }
 
 
-def fixed_stretch(count, level, section, rescue=False):
+def hook_groups(count):
+    """Positions from front to back. The last group takes an odd rider."""
+    return tuple(tuple(range(i, count if i+3 == count else i+2)) for i in range(0, count-1, 2))
+
+
+def runaway_order(count, section, flips=0):
+    """First catcher finishes at the back of each group before the tail takes the lead."""
+    seats = list(range(count))
+    if section >= 2:
+        for group in hook_groups(count):
+            if flips & (1 << group[0]):
+                seats[group[0]:group[-1]+1] = reversed(group)
+    for _ in range(section-1):
+        seats.insert(0, seats.pop())
+    return tuple(seats)
+
+
+def hook_stretch(count, section, flips=0):
+    """Each halt starts with the next input after the last moving tick."""
+    seats = runaway_order(count, section, flips)
+    groups = hook_groups(count)
+    for turn in range(max(map(len, groups))):
+        keys = [0]*count
+        riders = []
+        for group in groups:
+            if turn >= len(group):
+                continue
+            front_first = section == 1 and flips & (1 << group[0])
+            pos = group[turn] if front_first else group[-1-turn]
+            riders.append(seats[pos])
+            if pos > group[0]:
+                keys[seats[pos-1]] = LEFT
+            if pos < group[-1]:
+                keys[seats[pos+1]] = RIGHT
+        hats = "、".join(str(seat+1) for seat in riders)
+        yield from [((0,)*count, "先松开，商量谁接钩" if not turn else "换手，回压给搭档")] * 10
+        yield from [(tuple(keys), f"向 {hats} 号压稳")] * 20
+        for seat in riders:
+            keys[seat] = JUMP
+        yield tuple(keys), f"{hats} 号点跳接钩"
+
+
+def fixed_stretch(count, level, section, rescue=False, flips=0):
     track = COURSES[level][section-1]
+    seats = runaway_order(count, section, flips) if level == 12 else tuple(range(count))
     pitch = 48 if level == 12 and section > 1 else PITCH
     end = APPROACH + (count+len(track)-2)*pitch + 24
-    tail = APPROACH + (count-1+5)*pitch
+    tail = APPROACH + (count+len(track)-3)*pitch
     save_tail = rescue and level == 12 and section == 3
     idle = (0,)*count
     for t in range(1, end+1):
@@ -129,24 +172,26 @@ def fixed_stretch(count, level, section, rescue=False):
         caption = LESSONS[level][section-1]
         if section == 1 and t <= 5:
             keys[0] = RIGHT
-        for i in range(count):
-            if not 0 <= beat-i < len(track):
+        for pos, i in enumerate(seats):
+            if not 0 <= beat-pos < len(track):
                 continue
-            key = MOVES[track[beat-i]]
+            key = MOVES[track[beat-pos]]
             if key == JUMP:
                 keys[i] = JUMP if pitch-23 <= due <= pitch-16 else 0
             elif -8 <= due <= pitch-10:
                 keys[i] = key
         if save_tail and tail-(pitch-10) <= t <= tail:
-            keys[-2] = RIGHT
-            caption = f"{count-1} 号压反了，车尾没借到力！"
+            keys[seats[-2]] = RIGHT
+            caption = f"{seats[-2]+1} 号压反了，车尾没借到力！"
         yield tuple(keys), caption
         if save_tail and t == tail:
             yield from [(idle, "保险钩接住车尾！全列刹停")] * 24
-            help_tail = idle[:-2]+(LEFT, 0)
-            yield from [(help_tail, f"{count-1} 号按住左，拉住车尾")] * 30
-            yield help_tail[:-1]+(JUMP,), f"{count} 号再点跳，回到轨道"
+            help_tail = tuple(LEFT if i == seats[-2] else 0 for i in range(count))
+            yield from [(help_tail, f"{seats[-2]+1} 号按住左，拉住车尾")] * 30
+            yield tuple(JUMP if i == seats[-1] else k for i, k in enumerate(help_tail)), f"{seats[-1]+1} 号再点跳，回到轨道"
             yield from [(help_tail, "脱险！继续按住左，三盏灯后发车")] * 72
+    if level == 12 and section < 3:
+        yield from hook_stretch(count, section, flips)
 
 
 def fixed_script(count, level):

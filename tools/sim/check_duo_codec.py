@@ -4,14 +4,21 @@
 
 import base64
 import json
+import tempfile
 import time
 import zlib
 from collections import Counter
 from pathlib import Path
 
+import balance_route
+import mill_route
+import relay_route
+import winch_route
+from check import PROJECT, STAIR, GenericHostRuntime, Run, mill, relay
 from duo import room
 from duo_codec import Codec
 from duo_demo import DEMO
+from duo_http import Inputs
 
 HERE = Path(__file__).resolve().parent
 
@@ -26,9 +33,51 @@ def model(runtime):
     return {k: v for k, v in runtime.metadata().items() if k != "raster" and not k.startswith("host_")}
 
 
+def river_replays(seats):
+    """Keep the fixture, then generate the opposite bell and the timed launch."""
+    saved = json.loads((HERE / f"replays/1-3-{seats}p.json").read_text(encoding="utf-8"))
+    primary, other = (relay_route.TEAL, relay_route.GOLD) if seats == 2 else (relay_route.GOLD, relay_route.TEAL)
+    with tempfile.TemporaryDirectory() as scratch:
+        host = GenericHostRuntime(PROJECT, Path(scratch))
+        try:
+            run = Run(host, seats, 3)
+            relay(run)
+            relay_route.finale(run, other)
+            alternate = dict(events=run.events, frames=run.frame, state_hash=run.s["state_hash"])
+            run = Run(host, seats, 3)
+            relay(run)
+            relay_route.ferry(run, relay_route.TEAL)
+            balance_route.finale(run, boost=True)
+            launch = dict(events=run.events, frames=run.frame, state_hash=run.s["state_hash"], boost=True)
+        finally:
+            host.close()
+    return [(primary, saved), (other, alternate), (relay_route.TEAL, launch)]
+
+
+def at_fork(state):
+    return bool(state["meadow"].get("fork"))
+
+
 def edges(before, after):
     if before["level"] != after["level"]:
         yield "level"
+    for field in ("stage", "team", "phase", "rig", "hook", "choice"):
+        if before["meadow"][field] != after["meadow"][field]:
+            yield "meadow_" + field
+    if after["level"] == 4 and before["meadow"].get("wind") and after["meadow"].get("wind"):
+        if before["meadow"]["wind"] != after["meadow"]["wind"]:
+            yield "wind_change"
+        if before["meadow"]["carrier"] != after["meadow"]["carrier"]:
+            yield "letter_handoff"
+    if after["level"] == 3:
+        if before["bases"] != after["bases"]:
+            yield "boarding"
+        if after["meadow"]["stage"] == 1 and bool(before["meadow"]["timer"]) != bool(after["meadow"]["timer"]):
+            yield "bell_conflict"
+        if at_fork(before) != at_fork(after):
+            yield "fork"
+        elif at_fork(after) and bool(before["charge"]) != bool(after["charge"]):
+            yield "launch_window"
     if after["tick"] < before["tick"]:
         yield "restart"
     for field in ("bridge", "deck", "plate", "far", "falling", "wet", "phase", "unlocked"):
@@ -101,24 +150,165 @@ class Audit:
             codec.load(packet)
             self.heartbeat = time.monotonic()
 
-    def replay(self, level):
+    def replay(self, level, bell=None, replay=None):
         path = HERE / f"replays/1-{level}-{self.seats}p.json"
         if self.seats == 6 and level == 2:
             path = HERE / "replay6.json"
-        replay = json.loads(path.read_text(encoding="utf-8"))
+        if replay is None:
+            replay = json.loads(path.read_text(encoding="utf-8"))
         events = iter(replay["events"])
         event = next(events, None)
+        stage = assignment = rig = hook = 0
+        phases = set()
+        shoulder = charged = launched = False
         for frame in range(replay["frames"]):
             while event and event["frame"] == frame:
                 require(event["type"] == "action", f"{path.name}: unexpected input")
                 self.runtime.action(event["code"], event.get("pressed", True))
                 event = next(events, None)
             self.frame(f"{path.name} frame {frame}")
+            meadow = self.before["meadow"]
+            if assignment:
+                require(meadow["team"] == assignment, f"{path.name}: lost original assignment")
+            elif meadow["team"]:
+                assignment = meadow["team"]
+                expected = 1 if level == 2 else self.seats // 2
+                require(not meadow["stage"] and assignment.bit_count() == expected,
+                        f"{path.name}: invalid first assignment")
+            if level == 3:
+                if rig:
+                    require(meadow["rig"] == rig, f"{path.name}: changed the first anchor")
+                elif meadow["rig"]:
+                    rig = meadow["rig"]
+                    require(rig in (1, 2) and assignment and not meadow["stage"], "late anchor")
+                    self.reject_bad_packets()
+                if (self.seats == 6 and meadow["stage"] == 1 and meadow["phase"] == 2 and
+                        not self.counts["bell_conflict"]):
+                    self.simultaneous_bells()
+                if hook:
+                    require(meadow["hook"] == hook, f"{path.name}: lost bell choice")
+                elif meadow["hook"]:
+                    hook = meadow["hook"]
+                    require(hook == bell and meadow["stage"] == 1 and meadow["phase"] == 3,
+                            "wrong river choice at midstream")
+                    self.reject_bad_packets(checkpoint=True)
+                if meadow["stage"] == 2:
+                    phase = meadow["phase"]
+                    if phase and phase not in phases:
+                        self.reject_bad_packets(checkpoint=True)
+                    phases.add(phase)
+                    if at_fork(self.before):
+                        shoulder |= any(p["support"] >= 0 for p in self.before["players"])
+                        charged |= bool(self.before["charge"])
+                        launched |= bool(meadow["boost"])
+            if level == 4 and meadow["stage"] == 2:
+                phase = meadow["phase"]
+                require(bool(meadow["carrier"]) == (phase == mill_route.FLY), "lost the airborne hat")
+                if phase and phase not in phases:
+                    self.reject_bad_packets(checkpoint=True)
+                    if phase == mill_route.FLY and self.seats == 2:
+                        self.missed_catch()
+                phases.add(phase)
+            if meadow["stage"] != stage:
+                stage += 1
+                require(assignment and meadow["stage"] == stage, f"{path.name}: skipped a checkpoint")
+                if level == 3:
+                    if stage == 1:
+                        require(any(p["keys"] for p in self.before["players"]), "lost walk across dock")
+                    else:
+                        require(hook and meadow["travel"] == balance_route.STROKE, "changed boat at midstream")
+                else:
+                    require(not any(p["keys"] for p in self.before["players"]), "held key crossed checkpoint")
+                require(self.before["phase"] != "won", "intermediate checkpoint marked complete")
+                self.reject_bad_packets(checkpoint=True)
+        require(stage == (0, 1, 2, 2)[level-1], f"{path.name}: missing meadow stage")
+        if level == 4:
+            required = {mill_route.SEEK, mill_route.FLY, mill_route.SEALED}
+            require(required <= phases, f"{path.name}: incomplete rooftop catch {phases}")
+        if level == 3:
+            last = winch_route.EXIT if bell == relay_route.GOLD else balance_route.DOCK
+            require(rig and hook and phases == set(range(last + 1)), f"{path.name}: missing river phases {phases}")
+            if bell == relay_route.TEAL:
+                require(shoulder, "skipped the shoulder jump")
+                require(launched == replay.get("boost", False), "wrong launch method")
+                require(not launched or charged, "boost without a landing impulse")
         require(event is None and self.before["phase"] == "won", f"{path.name}: incomplete replay")
         require(self.before["ready"] == (1 << self.seats) - 1, f"{path.name}: incomplete team")
         require(self.before["state_hash"] == replay["state_hash"], f"{path.name}: wrong replay hash")
         require(self.before["cleared"] == (1 << level) - 1, f"{path.name}: lost campaign progress")
-        print(f"{path.name}: {replay['frames']} frames, {replay['state_hash']} OK", flush=True)
+        name = f"1-3-{self.seats}p bell {bell}" if bell else path.name
+        if replay.get("boost"):
+            name += " assisted"
+        print(f"{name}: {replay['frames']} frames, {replay['state_hash']} OK", flush=True)
+
+    def missed_catch(self):
+        # Branch at pickup. Stand still instead of following the rider, wait
+        # for the wind to turn, then restore the flight for the actual catch.
+        saved, packet = self.before, self.previous
+        for seat in range(self.seats):
+            self.runtime.action(32 + seat * 8, True)
+        missed = False
+        returned_wind = None
+        for tick in range(360):
+            self.frame(f"missed catch {tick}")
+            m = self.before["meadow"]
+            require(m["stage"] == 2 and not self.before["unlocked"], "miss changed the roof lock")
+            if m["phase"] == mill_route.FLY:
+                require(m["wind"] == saved["meadow"]["wind"], "gust changed under the same hat")
+            if m["phase"] == mill_route.LOST and not missed:
+                missed = True
+                self.reject_bad_packets(checkpoint=True)
+            if missed and m["phase"] == mill_route.SEEK:
+                if returned_wind is None:
+                    returned_wind = m["wind"]
+                    require(returned_wind != saved["meadow"]["wind"], "miss did not reverse the gust")
+                elif m["wind"] != returned_wind:
+                    # This reversal does not change phase. It must still
+                    # draw the new landing cue immediately on the client.
+                    break
+        else:
+            raise AssertionError("missing miss, return or wind change")
+        self.codec.load(packet)
+        self.before, self.previous = saved, packet
+
+    def wind_rescues(self):
+        # Reuse the input routes for a late handoff and a three-level
+        # tower. Advance each tick from the restored packet, as on replay.
+        audit = self
+
+        class NetworkRun(Run):
+            def __init__(self, host, count, level):
+                super().__init__(host, count, level)
+                audit.seats = count
+                audit.blank = audit.previous = audit.codec.pack()
+                audit.before = model(host)
+
+            def tick(self, frames=1):
+                for _ in range(frames):
+                    audit.frame(f"{self.n}P rooftop relief frame {self.frame}")
+                    self.s = audit.before
+                    self.frame += 1
+
+        mill_route.check_wind(self.runtime, NetworkRun, mill)
+
+    def simultaneous_bells(self):
+        # Branch off the recorded approach, then put it back for the selected route.
+        saved, packet = self.before, self.previous
+        crew = [i for i in range(self.seats) if saved["meadow"]["team"] & (1 << i)]
+        crew.sort(key=lambda i: saved["players"][i]["x"])
+        for seat in (crew[0], crew[-1]):
+            self.runtime.action(32 + 8 * seat + relay_route.JUMP, True)
+        timers = []
+        for tick in range(60):
+            self.frame(f"simultaneous bells {tick}")
+            m = self.before["meadow"]
+            require(m["phase"] == 2 and m["travel"] == balance_route.STROKE and not m["hook"],
+                    "one seat won the tie")
+            if m["timer"]:
+                timers.append(m["timer"])
+        require(timers == list(range(30, 0, -1)), "lost the bell conflict on restore")
+        self.codec.load(packet)
+        self.before, self.previous = saved, packet
 
     def bridge_failure(self):
         self.runtime.action(83, True)
@@ -167,7 +357,7 @@ class Audit:
         players = self.before["players"]
         require(players[0]["y"] - players[3]["y"] == 102, "slipping tower")
 
-    def reject_bad_packets(self):
+    def reject_bad_packets(self, checkpoint=False):
         codec = self.codec
         original = codec.pack()
         state = model(self.runtime)
@@ -192,6 +382,75 @@ class Audit:
             "invalid plate mask": damaged({22: 1 << self.seats}),
             "invalid camera": damaged({12: 255}),
         }
+        if checkpoint:
+            cases.update({
+                "missing assignment": damaged({12: 128}),
+                "invalid team size": damaged({12: 128 | ((1 << self.seats)-1) << 1}),
+                "missing stage": damaged({11: 0}),
+                "unknown stage": damaged({11: 2 if state["level"] == 2 else 3}),
+                "unknown checkpoint phase": damaged({25: 255}),
+                "excess travel": damaged({26: 255}),
+            })
+            if state["level"] in (2, 4):
+                cases["invalid clock"] = damaged({28: 255})
+                if state["level"] == 4 and state["meadow"]["stage"] == 2:
+                    m = state["meadow"]
+                    require(wire[29] == m["carrier"], "wrong airborne hat in snapshot")
+                    cases["unknown airborne hat"] = damaged({29: self.seats + 1})
+                    cases["wrong roof lock"] = damaged({8: 0 if state["unlocked"] else 22})
+                    cases["obsolete basket"] = damaged({21: 1})
+                    if m["phase"] == mill_route.FLY:
+                        cases["no carrier"] = damaged({29: 0})
+                        cases["glide too long"] = damaged({26: 73})
+                        grounded = next((i + 1 for i, p in enumerate(state["players"]) if p["floor"]), None)
+                        if grounded:
+                            cases["grounded carrier"] = damaged({29: grounded})
+                    else:
+                        cases["carrier without flight"] = damaged({29: 1})
+                        cases["invalid animation"] = damaged({26: 45 if m["phase"] == mill_route.LOST else 1})
+                else:
+                    cases["reserved checkpoint byte"] = damaged({29: 1})
+            if state["level"] == 3:
+                cases["obsolete bridge"] = damaged({4: wire[4] | 8})
+                cases["obsolete deck"] = damaged({4: wire[4] | 16})
+                if state["meadow"]["stage"] == 1:
+                    cases["invalid ferry offset"] = damaged({26: 1})
+                    cases["excess bell conflict"] = damaged({28: 31})
+                else:
+                    gold = state["meadow"]["hook"] == relay_route.GOLD
+                    last = winch_route.EXIT if gold else balance_route.DOCK
+                    cases["unknown river phase"] = damaged({25: last + 1})
+                    cases["excess slide or tilt"] = damaged({28: 61 if gold else 33})
+                    phase = state["meadow"]["phase"]
+                    if gold and phase == winch_route.SLIDE:
+                        cases["missing passenger"] = damaged({22: 0})
+                        cases["slide past gate"] = damaged({28: 60})
+                    elif not gold and phase in (balance_route.RETURN, balance_route.BOW):
+                        # SJ v1 stores pose and takeoff in separate bytes.
+                        # SJ v2 packs contact at bit 6 and takeoff at bit 23.
+                        perch = {39: STAIR} if self.seats == 2 else {38: STAIR << 6, 39: 0}
+                        cases["perch away from branch"] = damaged(perch)
+                        if phase == balance_route.RETURN:
+                            cases["return below pier"] = damaged({26: 1})
+                            stomp = {45: 1} if self.seats == 2 else {40: wire[40] | 128}
+                            cases["early stomp"] = damaged(stomp)
+                        else:
+                            cases["bow before halfway"] = damaged({26: balance_route.STROKE - 1})
+                            cases["excess launch window"] = damaged({7: 13})
+        elif state["meadow"]["team"]:
+            cases["missing assignment"] = damaged({12: wire[12] & 1})
+        else:
+            cases["premature assignment"] = damaged({12: 2})
+        if state["level"] == 3:
+            rig, hook = state["meadow"]["rig"], state["meadow"]["hook"]
+            require(wire[29] == rig | (hook << 2), "wrong relay rigging bits")
+            cases.update({
+                "missing or premature rig": damaged({29: (0 if rig else 1) | (hook << 2)}),
+                "missing or premature hook": damaged({29: rig | (0 if hook else 4)}),
+                "unknown rig": damaged({29: 3 | (hook << 2)}),
+                "unknown hook": damaged({29: rig | (3 << 2)}),
+                "reserved rigging bit": damaged({29: wire[29] | 16}),
+            })
         if self.seats == 2:
             cases["wrong version"] = damaged({2: 2})
             cases["invalid coordinate"] = damaged({32: 255})
@@ -229,22 +488,45 @@ class Audit:
                 continue
             raise AssertionError(f"accepted alpha={alpha}")
         require(codec.pack() == original, "invalid alpha changed state")
-        print(f"{self.seats}P: {len(cases)} invalid packets rejected on both paths, invalid alpha rejected")
+        if not checkpoint:
+            print(f"{self.seats}P: {len(cases)} invalid packets rejected on both paths, invalid alpha rejected")
+
+
+def checkpoint_inputs():
+    keys = Inputs()
+    for mask in (1, 2, 4, 5, 6):
+        keys.submit("mask", mask)
+        require(keys.sample() == (0, mask), "initial input lost")
+        keys.begin_transition(directions=True)
+        keys.submit("mask", mask)
+        require(keys.sample() == (0, 0), "stale heartbeat moved a new team")
+        keys.submit("mask", 0)
+        keys.submit("mask", mask)
+        require(keys.sample() == (0, mask), "new input blocked")
+        keys.submit("mask", 0)
+        keys.sample()
 
 
 def main():
+    checkpoint_inputs()
+    rivers = {seats: river_replays(seats) for seats in (2, 6)}
     with room(0) as pair:
         audit = Audit(pair)
-        for level in range(1, 5):
-            audit.replay(level)
-        audit.bridge_failure()
-        audit.reject_bad_packets()
-        for seats in range(3, 7):
-            audit.select(seats)
-            audit.support_chain()
-            audit.reject_bad_packets()
-        for level in range(1, 5):
-            audit.replay(level)
+        for seats in range(2, 7):
+            if seats > 2:
+                audit.select(seats)
+                audit.support_chain()
+                audit.reject_bad_packets()
+            if seats in rivers:
+                audit.replay(1)
+                audit.replay(2)
+                for bell, replay in rivers[seats]:
+                    audit.replay(3, bell, replay)
+                audit.replay(4)
+            if seats == 2:
+                audit.bridge_failure()
+                audit.reject_bad_packets()
+        audit.wind_rescues()
         audit.restore_pair()
         print(f"Codec OK: {dict(audit.counts)}")
 

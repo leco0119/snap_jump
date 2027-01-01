@@ -52,7 +52,7 @@ footer{padding-top:13px;line-height:1.8}.wide{color:var(--mint);font-weight:700}
  <div class="buttons"><button id="prev" aria-label="上一拍">← 上一拍</button><button id="next" aria-label="下一拍">下一拍 →</button></div>
 </nav>
 <section class="scene">
- <div class="strip"><h2 id="beat"></h2><span class="dim">过灯后领车转到队尾　·　车头在右 →</span></div>
+ <div class="strip"><h2 id="beat"></h2><span class="dim">过灯后尾车接任领车　·　车头在右 →</span></div>
  <div id="rail"></div>
  <div class="explain" aria-live="polite"><div><strong id="call"></strong><p id="why"></p></div><button id="mistake"></button></div>
 </section>
@@ -70,7 +70,7 @@ const sections=[
 ];
 const colors=['#5bbaff','#ffa358','#9ae987','#ff87a7','#be9aff','#55e5d7'];
 let n=6,section=1,tick=5,wrong=false;
-const hat=position=>(position+section)%n+1;
+const hat=position=>(position+n-section)%n+1;
 // Each column is a static constraint problem. Only ducking cars lend a hand.
 function demand(line,size,t){
  return Array.from({length:size},(_,i)=>line[t-i]||'·');

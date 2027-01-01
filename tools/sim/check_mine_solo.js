@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { setTimeout: wait } = require('node:timers/promises');
 const { chromium } = require('playwright');
 
-async function play(page, level, seat, { trial = false, handoff = false, rescue = false } = {}) {
+async function play(page, level, seat, { trial = false, handoff = false, rescue = false, first = false } = {}) {
   await page.waitForFunction(([l, i]) => state.level === l && state.mine.practice &&
     state.mine.step === 0 && state.active === i, [level, seat]);
   const press = key => page.keyboard.press(key, { delay: 45 });
@@ -18,7 +18,8 @@ async function play(page, level, seat, { trial = false, handoff = false, rescue 
     if (key) await page.keyboard.down(key);
   }
 
-  const deadline = Date.now() + 55000;
+  const gates = new Set(), caught = new Set();
+  const deadline = Date.now() + 85000;
   while (Date.now() < deadline) {
     // Read the same native frame as the controller. Send only the active player's keys.
     const s = await page.evaluate(() => ({
@@ -30,18 +31,40 @@ async function play(page, level, seat, { trial = false, handoff = false, rescue 
     if (s.phase === 'won') {
       await lean();
       assert.equal(s.cleared & (1 << (level - 1)), 0, 'practice awarded a mark');
-      assert.equal(jumps, level === 10 ? 2 : 8);
+      assert.equal(jumps, level === 10 ? 2 : 11);
+      assert.equal(gates.size,level===10?0:2);
+      assert.equal(caught.size,gates.size);
+      if(level===12)assert.equal(s.m.flips,first?1:0);
       assert.equal(stops, level === 10 ? 2 : 0);
       assert.equal(stalled, trial);
       assert.equal(returned, handoff);
       assert.equal(holding && released, handoff);
       assert.equal(hooked && saved, rescue);
-      console.log({ level, player: seat + 1, jumps, stops, stalled, returned, saved });
+      console.log({ level, count:s.m.order.length, player: seat + 1, jumps, stops, stalled, returned, saved, gates:gates.size, order:s.m.order });
       return;
     }
     const { section, beat, due, action, cue, lesson, hung, resuming, waiting } = s.m;
     const id = section + '-' + beat;
     const a = action[seat];
+    if (s.m.transfer) {
+      if (!gates.has(section)) {
+        await lean();
+        gates.add(section);
+        assert.match(s.task,/接钩/);
+      }
+      const k = s.m.link[seat];
+      const waitForTap = section===1 && first && !caught.has(section);
+      if ((k&3) && !waitForTap) {
+        const target = k&1 ? 'a':'d';
+        if (held!==target) await lean(target);
+      } else if ((s.m.pull & (1<<seat)) && !caught.has(section)) {
+        await lean();
+        await press('Space');
+        caught.add(section);
+      }
+      await wait(20);
+      continue;
+    }
     if (hung && !resuming && !hooked) {
       assert.ok(rescue && hung === 2, 'unexpected hook');
       await lean('a');
@@ -95,7 +118,7 @@ async function play(page, level, seat, { trial = false, handoff = false, rescue 
           }
         } else {
           // Deliberately miss the last assist, then pull the tail back up.
-          const wrong = rescue && section === 3 && beat === 7;
+          const wrong = rescue && section === 3 && beat === s.m.total-1;
           await lean(wrong ? 'd' : a === 1 ? 'a' : 'd');
           last = id;
         }
@@ -115,6 +138,7 @@ async function main(url) {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(url);
     await page.waitForFunction(() => state?.game_id === 'snap_jump');
+    await page.getByRole('button', {name:'详解',exact:true}).click();
     const initial = await page.evaluate(() => [state.level, state.cleared, state.count, state.phase]);
     assert.deepEqual(initial, [1, 0, 2, 'playing'], 'use a separate, fresh simulator');
     assert.ok(await page.locator('#speed').isHidden());
@@ -140,6 +164,10 @@ async function main(url) {
     await page.waitForFunction(() => state.count === 6);
     await page.keyboard.press('2');
     await play(page, 10, 1, { trial: true });
+    await select('3-4');
+    await page.waitForFunction(() => state.level===12 && state.count===6 && state.mine.practice);
+    await page.keyboard.press('1');
+    await play(page,12,0,{first:true});
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Replay all three crashes and recoveries through native SJ v8 snapshots on 2–6 seats."""
+"""Replay all three crashes and recoveries through native SJ v10 snapshots on 2–6 seats."""
 
 import tempfile
 import zlib
 from pathlib import Path
 
+from check_mine_ride import expected_impacts, expected_order
 from duo import PROJECT, GenericHostRuntime
 from duo_codec import Codec
 from duo_http import MINE_ACTION, MINE_LEVEL
@@ -22,7 +23,8 @@ def malformed(packet):
     # The first actor starts at byte 32. Repair the CRC to exercise the
     # native field checks, not just the transport envelope.
     for name, offset, value in (
-        ("old version", 2, 7), ("track position", 11, 1), ("hit outside retry", 22, 1),
+        ("old version", 2, 7), ("front-to-tail v8", 2, 8),
+        ("track position", 11, 1), ("hit outside retry", 22, 1),
         ("section zero", 27, 0), ("section past exit", 27, 4), ("wrong checkpoint", 27, 2),
         ("early hoist", 28, 1), ("bad hoist", 28, 2), ("reserved", 29, 1),
         ("roster", 31, 0), ("pedal direction", 37, 3),
@@ -84,8 +86,7 @@ def replay(host, codec, count):
             check(False, f"accepted malformed {name}")
 
     crashes = restarts = smooth = blended = 0
-    impacts = [(2, 0, 1, 2), (6, 2, 1 << (3%count) if count > 2 else 0, 1 << (2%count)),
-               (count+7, 2, 0, 1)]
+    impacts = expected_impacts(count)
     first = 144 + (count+3)*54 + 24
     offsets = (0, first, first*2 + 2*54)
     high = [0] * count
@@ -98,9 +99,9 @@ def replay(host, codec, count):
         m, old = state["mine"], before["mine"]
         packet = codec.pack_bytes()
         section = m["section"]
-        check(packet[:4] == b"SJ\x08\x0b" and packet[27] == section and packet[28] == m["rotating"],
+        check(packet[:4] == b"SJ\x0a\x0b" and packet[27] == section and packet[28] == m["rotating"],
               "wrong snapshot format")
-        check(m["order"] == [(p+section-1)%count for p in range(count)], "wrong cart order")
+        check(m["order"] == expected_order(count, section), "wrong cart order")
         check(len(packet) == (67 if count == 2 else 36 + 10 * count), "snapshot size")
         restore(packet, state)
         check(state["active"] == count-1 and state["elapsed"] == offsets[section-1]+m["step"],
@@ -115,10 +116,10 @@ def replay(host, codec, count):
             if section == 1:
                 check(m["source"][0] == 2, "lost P2's wrong boost")
             elif section == 2:
-                check(m["wrong"][1] == hit[3] and (count == 2 or m["source"][3%count] == hit[3]),
+                check(m["wrong"][count-1] == hit[3] and (count == 2 or m["source"][1] == hit[3]),
                       "lost takeoff decision behind the wrong pedal")
             else:
-                check(m["wrong"][1] == 1, "lost final car's missed boost")
+                check(m["wrong"][m["order"][-1]] == hit[3], "lost final car's missed boost")
         elif before["retry"] and not state["retry"]:
             restarts += 1
             check(section == restarts and not m["step"] and not any(m["air"] + m["press"] + m["source"]),

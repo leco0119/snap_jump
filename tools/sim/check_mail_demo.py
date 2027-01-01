@@ -125,7 +125,8 @@ def audit_route(trace, count):
                 for seat in (0, 2, 4):
                     check(actors[seat]["support"] == seat + 1, "lost a shoulder pair")
                     check(actors[seat + 1]["y"] - actors[seat]["y"] == 51, "wrong hat height")
-                check(mail["armed"] == (42 if step == 462 else 0), "early releases not exercised")
+                check(mail["armed"] == (42 if step == 462 else 8), "only C should keep its net")
+                check(not mail["bounce"] and not mail["rescuer"], "unexpected express detour")
             if step == 493:
                 check(all(actors[i]["vy"] < 0 and actors[i]["vx"] > 0 for i in (0, 2, 4)), "no takeoff")
             if step in (560, 590):

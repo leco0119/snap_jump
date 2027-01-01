@@ -20,7 +20,13 @@ static bool factory_across(const sj_game_t *g, unsigned i)
     unsigned half=g->count/2;
     if (f->phase>=SJ_EXCHANGE) return g->players[i].x/SJ_SUB>=FG_RIGHT;
     if (i>=2*half) return true;
-    bool swapped=g->players[i%half].x/SJ_SUB>=f->box_x && f->box_x>=FG_FLAT;
+    /* A foot over the centre can still be standing on the lid. Only swap
+     * after the entire body clears it, and never recall a partner already
+     * across the crate: the shaft is too deep to jump straight back. */
+    unsigned loader=i%half;
+    int clear=(f->box_x+FG_PUSH)*SJ_SUB;
+    bool swapped=f->box_x>=FG_FLAT && g->players[loader].x>=clear &&
+                 g->players[loader+half].x<clear;
     return (i>=half)!=swapped;
 }
 
@@ -84,7 +90,11 @@ static unsigned factory_driver(const sj_game_t *g, unsigned i)
         if (across) {
             /* A carried worker contributes to the lift but not a pedal.
              * Walk off the stack towards the next vacant switch. */
-            if (p->contact==SJ_SHOULDER || (y<FG_HIGH && p->vx<0)) return SJ_LEFT;
+            if (p->contact==SJ_SHOULDER || (y<FG_HIGH && p->vx<0)) {
+                /* A third rider takes longer to fall. Brake before the lip
+                 * instead of continuing left until the boots touch down. */
+                return x>FG_RIGHT+SJ_BODY/2 ? SJ_LEFT : 0;
+            }
             /* Let a human riding on the stack step onto the floor ahead
              * of the bots, before the line reaches the end of the wall. */
             if (human->x/SJ_SUB>=FG_RIGHT && human->y/SJ_SUB<FG_HIGH && x>FG_RIGHT+SJ_BODY)

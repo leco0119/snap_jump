@@ -33,13 +33,40 @@ one seat. See motion.c for 30 × 51 solid bodies, horizontal carrying, gravity
 and landing order. The room logic reads the results after every step.
 Each weight plate includes every rider whose stack rests on it. A jumping
 player loses that weight immediately. Contact-only markers use each player's
-own feet. After 12 still ticks the long plate raises the step in 1-2, the
-far plate opens the gate in 1-3, and both plates start the mill in 1-4.
+own feet. After 12 still ticks the long plate raises the step in 1-2.
+Both plates must hold together for 12 still ticks to open the gate in
+1-3 or start the mill in 1-4.
 Either full plate supports the span in 1-3. In 1-4 the high plate holds
 the lower bridge and the far plate holds the upper bridge after the mill
-starts. Losing support triggers a fall on that
-tick. Water contact starts a 48-tick splash, then restarts the current level
-for the entire team. A hash describes a level snapshot for replay comparison.
+starts. The upper landing registers arrivals only while powered. A rider
+waiting on the fixed landing can be registered when power returns.
+Losing support over the river triggers a fall on that tick. Water contact
+starts a 48-tick splash, then restarts the current stage for the entire team.
+An explicit restart returns to the opening stage and clears assignments.
+
+`sj_meadow_t` holds the zero-based stage, original team mask, mechanism
+phase, travel and timer. In 1-2 and 1-4 the flag opens a new room and
+clears held input. In 1-3 the camera follows the cable to the dock. The
+coordinate change in `relay_connect` preserves the crew's screen positions,
+velocity, supports and held keys. Only water recovery respawns the crew.
+
+The near-bank plate's centre of mass selects `rig` at the gate. Gold
+powers the shore and teal powers the hull. The midstream bell sets `hook`.
+The original crew operates the winch after ringing the gold bell. Each
+operator controls one length of line. Passengers must catch the overhead
+rings and land back on the boat in separate jumps. The teal bell instead
+picks up the whole party. Weight acts at each stack's feet. With the keel
+over the log, `sj_balance_fork` blocks horizontal motion below the top of
+the branch. A shoulder jump gets a first rider across. The bow can hold
+steady or land a jump to lift the stern. The impulse uses `charge` and
+decays every second tick. The steady route has no timing requirement.
+Only when everyone is on the bow can the log roll out from under the keel.
+
+Both endings begin with `travel == SJ_STROKE` and take ownership of motion
+in `relay_step`. Water recovery keeps the selected cable, bell and team.
+Only the final docking condition publishes a win.
+
+A hash describes a level snapshot for replay comparison.
 Read the value between updates only. The adapter may select an active seat,
 but physics, contacts, camera limits and progression belong to this component.
 
@@ -64,7 +91,7 @@ indices and parcel legs are zero-based. Pads A–F use numbers 1–6.
 
 Press jump alone on the assigned pad to start a net. Hold still for 12
 ticks to open it. Keep the destination net open and release the sender's
-jump to pass. Each accepted pass reserves its destination for 18 ticks,
+jump to pass. Each ordinary pass reserves its destination for 18 ticks,
 even if the receiver leaves. All senders see the same occupancy before
 arrivals. A failed pass requires a new hold and release. At the route's
 last pad the release starts an 18-tick stamp. On multi-letter A–F routes
@@ -79,7 +106,7 @@ launching. Invalid seats and other levels are ignored.
 | Level | Route and cooperation |
 | --- | --- |
 | 2-1 `SJ_FIRST_MAIL` | One letter per adjacent pair. Odd teams start with ABC. Five players use ABC and DE. |
-| 2-2 `SJ_MAIL_LINE` | One A–F letter. Launch the next pad's owner at A, C and E before sending. |
+| 2-2 `SJ_MAIL_LINE` | Two or three players relay one A–F letter. Four through six send from both ends and choose which letter flies high. |
 | 2-3 `SJ_MAIL` | Cross three times. Teams of two or three send A–D, then C–F after the first stamp. Larger teams send two A–F letters, or three for six players. |
 | 2-4 `SJ_MAIL_RETURN` | Send one A–F letter per two players, rounded down. The last stamp starts a parcel relay from F toward A. |
 
@@ -89,7 +116,7 @@ for 12 ticks to win. The parcel relay has its own finish.
 
 ### Launches and seat exchanges
 
-`sj_mail_spring(&game)` returns the current unlit launch pad (1, 3 or 5)
+For 2–3 players, `sj_mail_spring(&game)` returns the current unlit launch pad (1, 3 or 5)
 or zero. Releasing a full net here launches the next owner only if they are
 directly on the sender's shoulders. The letter stays put. In
 `mail.launched`, one bit per seat tracks the flight until landing.
@@ -98,6 +125,20 @@ within 26 px horizontally of the midpoint between the two pads.
 `mail.seals` stores completed switches in bits 0, 2 and 4. After the hit
 open both nets again to pass the letter.
 
+For three players, an open far net at C or E can take a throw directly
+from A or C when the near net is closed. The two bits of `mail.high`
+record these skips at departure. Moving a net cannot redirect a flight.
+
+For 4–6 players, [cross_mail.inc](cross_mail.inc) runs A and F independently.
+`sj_mail_spring` returns zero. Bits 0, 2 and 5 of `seals` mark A, the centre
+and F. The passenger who hits the centre switch sets `mail.high` to 1
+(red from C) or 2 (blue from D). `sj_mail_high_net` checks the receiving
+formation at the end of the 30-tick flight. A miss leaves that letter at
+its launch pad. A retry requires a full high net. The other letter travels
+on the ground via B or E with six players, directly to the end with four
+or five. `sj_mail_destination` returns the next pad, 7 (stamp), or 0 when
+no destination is available. Letter indices are zero-based.
+
 In 2-3, `mail.round` starts at 0 and advances on entry to each of three
 crossings. The first starts when the first letter reaches B. The second
 requires the first letter at D for 2–3 players, letters at F and D for
@@ -105,6 +146,17 @@ requires the first letter at D for 2–3 players, letters at F and D for
 together or at different times. Each letter waits at its stop until all
 required letters have landed. The third crossing requires the final
 letter at E and every earlier letter stamped.
+
+Before the second exchange, `sj_mail_express` identifies a winged letter
+at C with D free. This is the first letter for 2–3 players and the second
+for 4–6. If the receiver has no net, a deliberate full-net release starts
+a 24-tick drop and two 72-tick rebounds. `mail.bounce` counts down the
+remaining ticks. Only airborne C and D players can intercept a rebound,
+with D winning a same-tick tie. A miss leaves the letter at C. A catch
+parks it on D and records the one-based hat in `mail.rescuer`. On exchange
+two, swap that player's assignment with the scheduled D player. Carry
+the resulting order into exchange three. The table below gives the
+ordinary schedule for a delivery into an open net.
 
 `mail.swap` starts at 0. Each crossing sets it to 1 and folds all nets.
 Letters remain in place. All players, including those keeping their pads,
@@ -143,17 +195,41 @@ center x in pixels. An invalid leg yields `SJ_MAX` for a seat or zero for
 the bar. The [route table](../../docs/cloud-post-office.md#2-4-邮局大忙日)
 uses one-based hat numbers.
 
+With at least three players, [reel.inc](reel.inc) selects a relief crew.
+Read `sj_parcel_reel(&game)` only when its `visible` field is set.
+`base` and `top` are zero-based, equal for a solo jumper. The crew
+selects 1 (right, short) or 2 (left, long) by jumping into the knot above
+that side. Zero parks the hook until a choice. Six players can prepare
+the first rail once the last letter reaches C. The clock starts when
+both the gear and parcel are available. The first release fixes the
+throw. Each handoff clears the choice for the next crew.
+
 | Mode | Transition |
 | --- | --- |
 | `SJ_BOX_WAIT` | Pick up when the assigned rider is on the grounded carrier within 40 px horizontally of the parcel. Start to the right of an uncleared bar. |
-| `SJ_BOX_CARRY` | Move left with the rider. The carrier must stay grounded while the rider jumps. |
-| `SJ_BOX_AIR` | Cross the bar center in the air at foot y ≤ 248 px and land back on the same carrier. |
-| `SJ_BOX_DROP` | Remount at the drop site. A new landing is required. A cleared bar stays cleared. |
+| `SJ_BOX_CARRY` | The rider can jump for the hook. The carrier must remain on the ground. |
+| `SJ_BOX_BOARD` | Catch the hook on the right of the bar with horizontal separation ≤ 24 px and feet at y ≤ 218 px. Missing the hook and landing back on the same shoulder allows a fresh attempt. |
+| `SJ_BOX_HOOK` | Feet stay at y = 204 px. A fresh jump releases the rider. Wait until both the hook and projected landing are left of the bar. |
+| `SJ_BOX_AIR` | Before the latch, the released rider keeps the direction of the throw. The original carrier must run with it for five consecutive ticks during the fall. After the latch this mode also permits an ordinary jump. |
+| `SJ_BOX_SETTLE` | On the original shoulder, keep both players left of the bar and the carrier within 30 px of the fixed landing. Stop for three still ticks with the carrier's direction released to lock the gate. |
+| `SJ_BOX_DROP` | Remount at the parcel. A pending catch resets to the right of the bar. A confirmed catch stays cleared. |
 | `SJ_BOX_DONE` | After the final bar, the grounded carrier reaches x ≤ 69 px at A with the rider mounted. This wins immediately. |
 
-`parcel.x` is the center in whole pixels. `leg` identifies the active
-pair, `gate` records whether that leg's bar has been cleared and `drops`
-saturates at 255. Hand off after the bar with the next grounded carrier
+Call `sj_parcel_hook(&game)` for the active rail's endpoints, hook center,
+direction (−1 left, +1 right) and projected shoulder landing in pixels.
+It returns an inactive, zeroed result outside a pending bar. The clock moves
+4 px per tick with a 12-tick wait at each bumper. While hanging, `landing`
+predicts a release now. After release, `swing` fixes direction, `run` counts
+carrier ticks at 1.5 px/tick or faster up to `SJ_CATCH_RUN`. Braking
+below that speed before the fifth tick resets the count. Reversing before impact cancels
+even a completed approach. On the automatic two-player rail the empty
+hook may reverse independently. A normal 24-tick descent drifts 48 px for two players, 24 px
+for larger groups and 18 px on the short third rail.
+
+`parcel.x` is the center in whole pixels, fixed at impact while settling.
+`leg` identifies the active pair, `gate` records whether that leg's bar has
+been cleared and `drops` saturates at 255. Hand off after the bar with the
+next grounded carrier
 on the left, at most 58 px away. The receiving pair must already be
 stacked to the right of their own bar. When the last two legs share a
 rider (three or five players), the next carrier waits alone to the right
@@ -162,10 +238,12 @@ jumps across.
 
 Run `python components/app_game/tests/check_mail.py` from the project root
 with the [Host dependencies](../../docs/development.md) for all five team sizes.
+Use `python tools/sim/check_post_routes.py` to replay both directions over all
+eleven rails and `python tools/sim/check_trolley_wire.py` for pause and restore.
 
 ## Crazy Mine
 
-Use `SJ_FIRST_RIDE` for 3-1. A jump starts the train. Four jumps per rider clear three stretches without any side pedals. Use `sj_mine_route` and `sj_mine_tile` for course-specific distances and obstacles.
+Use `SJ_FIRST_RIDE` for 3-1. A jump starts the train. Each rider jumps four times and stays grounded between the two stones and while the following cart clears the gap. `sj_mine_rail` identifies the seats on the weight rail. Use `sj_mine_route` and `sj_mine_tile` for course-specific distances and obstacles. A fresh tap on descent before supporting a following car buffers a jump on landing. Holding the first press cannot trigger a second jump.
 Only this course accepts taps up to nine ticks before the visible cue.
 The player still needs a fresh tap for every obstacle.
 
@@ -196,7 +274,7 @@ current checkpoint, clears controls and waits at step zero. An explicit
 restart resets the whole ride. Only clearing section 3 awards a win.
 
 Seats stay bound to players. `sj_mine_seat(game, position)` walks the
-train from right to left. Only 3-3 moves the leader to the tail at each checkpoint.
+train from right to left. Only 3-3 moves the tail to the front at each checkpoint.
 `sj_mine_arrange` reconstructs the positions on restart and snapshot load.
 Only a successful advance plays the hoist during the existing approach.
 
@@ -234,6 +312,11 @@ Both faces move touching players and their riders. Workers and the crate
 use the same belt angle for rendering and ground contact. Recheck the
 corners after takeoff and landing, when the body changes orientation.
 Restoring enough force cancels the slide on that tick.
+
+`sj_stacked_on_pad` follows a rider down to the actual supporting shoes on
+a direct-contact switch. Use it for missing-footprint cues and practice
+inputs. The brake in 4-3 and the passenger lifts still carry a whole tower.
+
 See [Gear Factory](../../docs/gear-factory.md) for all four routes.
 
 `SJ_SWITCH`, `SJ_BRAKE` and `SJ_FREIGHT` use the immutable dispatch table

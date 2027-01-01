@@ -10,17 +10,30 @@ enum {
     BK_CUTTER=(BK_STEP+BK_NOSE)/2, BK_RADIUS=(BK_NOSE-BK_STEP)/2,
     BK_DEPTH=BK_RADIUS+14, BK_LAUNCH=138, BK_VIEW_FOOT=304,
     BK_FINISH=202, BK_WIND=6, BK_LIFT=2,
-    BK_ENTER=0, BK_DESCEND=1, BK_FIRST=2, BK_LAST=7, BK_ROOF=8
+    BK_ENTER=0, BK_DESCEND=1, BK_FIRST=2, BK_SEND=4, BK_RECEIVE=5, BK_LAST=7, BK_ROOF=8,
+    BK_TENSION=SJ_HZ*6/5, BK_NEAR_SAVE=1, BK_FAR_SAVE=2, BK_MIDDLE_SAVE=3,
+    BK_OPEN=12, BK_PAD=32, BK_DIP=22, BK_SPLIT=SJ_SIZE-(BK_NOSE+BK_SECOND)/2
 };
+
+static inline bool bk_middle(unsigned stage)
+{
+    return stage==BK_SEND || stage==BK_RECEIVE;
+}
+
+static inline unsigned bk_near_count(const sj_game_t *g)
+{
+    unsigned target=(unsigned)g->works.target;
+    return g->works.stage==BK_SEND ? target : g->count-target;
+}
 
 static inline int bk_lip(unsigned stage)
 {
-    return stage<4 ? 60 : stage<6 ? 66 : 74;
+    return stage<4 ? 60 : stage<6 ? BK_PAD : 74;
 }
 
 static inline int bk_landing(unsigned stage)
 {
-    return bk_lip(stage)+(stage<4 ? 0 : stage<6 ? 44 : 60);
+    return bk_middle(stage) ? 110 : bk_lip(stage)+(stage<4 ? 0 : 60);
 }
 
 static inline int bk_lift(unsigned stage)

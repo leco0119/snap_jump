@@ -41,7 +41,7 @@ async function play(page, count, delayMs) {
       // schedules a key from the host's earlier view of the approaching beat.
       const frames = await page.evaluate(() => views.map(({ state: s }, i) => ({
         seat: i + 1, seq: s.seq, phase: s.phase, cleared: s.cleared, retry: s.retry,
-        section: s.mine.section, step: s.mine.step, beat: s.mine.beat,
+        section: s.mine.section, order: s.mine.order, step: s.mine.step, beat: s.mine.beat,
         due: s.mine.due, cue: s.mine.cue, action: s.mine.action[i],
         crash: s.retry ? s.mine : undefined
       })));
@@ -71,6 +71,9 @@ async function play(page, count, delayMs) {
         }
         if (changed) {
           assert.equal(s.section, p.section + 1, 'P' + s.seat + ' skipped a section');
+          const order = Array.from({ length: count }, (_, seat) => seat);
+          for (let j = 1; j < s.section; j++) order.unshift(order.pop());
+          assert.deepEqual(s.order, order, 'P' + s.seat + ' sees wrong leader');
           p.section = s.section;
           p.beat = 0;
           p.pending = null;

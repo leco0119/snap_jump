@@ -33,8 +33,8 @@ def attempts(n, tail):
     """A wrong pedal, an idle wait after recovery, then a clean pass at each lamp."""
     for section in MOVES:
         if tail and section == 2:
-            # P6 now occupies the fifth slot, with P1 immediately behind.
-            yield from (keys[:5] + (2,) if 440 <= t <= 482 else keys
+            # P4 now occupies the fifth slot, with P5 immediately behind.
+            yield from (keys[:3] + (2,) + keys[4:] if 440 <= t <= 482 else keys
                         for t, keys in enumerate(frames(n, section)[:498], 1))
         else:
             yield from frames(n, section, wrong=True)
@@ -46,8 +46,8 @@ def attempts(n, tail):
 def check_hit(n, m, tail):
     # Each row is (beat, rock, roof, wrong pedal). P1 is the least significant bit.
     expected = {1: (2, 0, 1, 2),
-                2: (7, 1, 16, 32) if tail else (6, 2, 8, 4) if n == 6 else (6, 2, 0, 1),
-                3: (n+7, 2, 0, 1)}
+                2: (7, 16, 4, 8) if tail else (6, 32, 2, 1) if n == 6 else (6, 2, 0, 1),
+                3: (n+7, 8, 0, 4) if n == 6 else (n+7, 2, 0, 1)}
     beat, rock, roof, blame = expected[m["section"]]
     require((m["step"], m["beam"], m["rock"], m["roof"], m["blame"]) ==
             (center(beat), 0, rock, roof, blame), f"unexpected impact {m}")
@@ -100,7 +100,7 @@ def check_run(n, trace, report):
         section, step = m["section"], m["step"]
         order = list(range(n))
         for _ in range(section-1):
-            order.append(order.pop(0))
+            order.insert(0, order.pop())
         require(m["order"] == order and [s["players"][i]["x"] for i in order] ==
                 [330-54*i for i in range(n)], f"wrong train order at {seq}")
         require(m["rotating"] == (section > 1 and section not in resets and 0 < step < 72),
@@ -188,7 +188,9 @@ def run(n, output, seed, tail=False, cut=False):
                               trace[tick-1]["mine"]["step"] == last_jump+10)
                 if disconnect:
                     before = trace[tick-1]["mine"]
-                    require(before["source"][1] == 1 and before["air"][1] > 1, "missed launch")
+                    rider, helper = before["order"][-1], before["order"][-2]
+                    require(before["source"][rider] == 1 << helper and before["air"][rider] > 1,
+                            "missed launch")
                     request(room.ports[0], "network", cut=True)
                     lost = time.perf_counter()
                 for seat, (old, new) in enumerate(zip(test.masks, masks)):
@@ -247,7 +249,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--players", nargs="+", type=int, choices=(2, 6), default=[2, 6])
     parser.add_argument("--seed", type=int, default=20261229)
-    parser.add_argument("--tail", action="store_true", help="6P only: send P6's pedal the wrong way on beat 7")
+    parser.add_argument("--tail", action="store_true", help="6P only: send P4's pedal the wrong way on beat 7")
     parser.add_argument("--cut", action="store_true", help="Disconnect the last guest during the final tail jump")
     args = parser.parse_args()
     out = ROOT / datetime.now().strftime("%Y%m%d-%H%M%S-%f")

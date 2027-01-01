@@ -34,8 +34,10 @@ def keys(s, i, delay, late=False):
         return forward if x<stop-5 else back if x>stop+6 else 0
     if f['team'] & 1 << i and f['stage'] in (WAIT, RETURN) and f['misses'] and not f['flags'] & 1 << i:
         x = (p['x']-f['target'])*f['direction']
-        if x > 86:
+        if x > 72:
             return back
+        if x < 0:
+            return forward
         behind = any((q['x']-f['target'])*f['direction'] < 0
                      for j,q in enumerate(s['players']) if (1 << j) & f['team'])
         return forward if behind else 0
@@ -109,6 +111,78 @@ def missing(host, n, idle):
         assert f['stage'] == WAIT and f['travel'] == 0
     else:
         assert f['misses'] and f['stage'] in (RETURN, WAIT), (n,idle,f)
+
+
+def dispatch(host, n, wait, interrupt=False):
+    """On each leg, either rush the launch or let every upper hat cross first."""
+    s = start_switch(host, n, 0, True)
+    launches, lifted, seen = {}, set(), set()
+    shots = os.getenv('FACTORY_CAPTURE') if wait and n in (2, 6) else None
+    for tick in range(1500):
+        f = s['factory']
+        d, cleared = f['direction'], f['cleared']
+        upper = ((1 << n)-1) ^ f['team']
+        assert not f['misses'] and not (cleared & f['team'])
+        along = [p['x'] if d > 0 else 1052-p['x'] for p in s['players']]
+        if f['stage'] == WAIT:
+            # Metadata rounds x to whole pixels. Compare either side of
+            # the far lip, allowing a subpixel on the mirrored return.
+            lip = 347 if d > 0 else 419
+            for i, x in enumerate(along):
+                if (upper & (1 << i)) and x != lip:
+                    assert bool(cleared & (1 << i)) == (x > lip), (d, i, x, f)
+            if shots and (d, cleared) not in seen:
+                (Path(shots)/f'report-{n}-{d}-{cleared}.png').write_bytes(host.frame())
+            seen.add((d, cleared))
+        if f['stage'] == RACE and not f['timer']:
+            assert (cleared == upper) == wait, (n, wait, d, cleared)
+            launches[d] = tick
+        row = [keys(s, i, 0) for i in range(n)]
+        if wait and f['stage'] == WAIT:
+            if cleared != upper:
+                # On the return one loader may already be on the board.
+                for i, x in enumerate(along):
+                    if f['team'] & (1 << i):
+                        row[i] = (LEFT if d > 0 else RIGHT) if x > 94 else 0
+            elif interrupt and s['charge'] == 12 and d not in lifted:
+                row[0 if d > 0 else 1] = JUMP
+                lifted.add(d)
+        # If the loaders held back, the second landing may still be off
+        # screen. Leave space for the third runner behind the front pair.
+        if wait and d < 0 and min(x for i, x in enumerate(along) if f['team'] & (1 << i)) < 300:
+            for i, x in enumerate(along):
+                if (upper & (1 << i)) and x >= 496:
+                    row[i] = 0
+        s = advance(host, 1, *row)
+        if JUMP in row:
+            assert not s['charge'] and not s['factory']['held'], s
+        if s['phase'] != 'playing':
+            break
+    assert s['phase'] == 'won' and set(launches) == {1, -1}, (n, wait, tick, s)
+    if interrupt:
+        assert lifted == {1, -1}
+    if wait and n == 6:
+        for d in (1, -1):
+            assert {mask.bit_count() for direction, mask in seen if direction == d} == {0, 1, 2, 3}
+    return tick
+
+
+def shoulder_at_launch(host, n):
+    """A rear loader can reach the front hat without pressing a second pad."""
+    start_switch(host, n, 0, True)
+    loaders = n // 2
+    front = [RIGHT] * (loaders-1)
+    advance(host, 28, *front, RIGHT)
+    advance(host, 31, *front, RIGHT | JUMP)
+    stacked = advance(host, 50, *front, RIGHT)
+    f = stacked['factory']
+    assert stacked['players'][loaders-1]['support'] == 0
+    assert f['held'] == (1 << (loaders-1))-1 and f['stage'] == WAIT and not stacked['charge']
+    if os.getenv('FACTORY_CAPTURE'):
+        (Path(os.environ['FACTORY_CAPTURE'])/f'stack-{n}.png').write_bytes(host.frame())
+    advance(host, 38, *front, LEFT)
+    launched = advance(host, 60, *front, RIGHT)
+    assert launched['factory']['stage'] == RACE and not launched['factory']['cleared']
 
 
 def fail(host, n, seat, direction, early=False, manual=False):
@@ -217,6 +291,30 @@ def break_latch(host,direction):
     assert lost and s['phase']=='won', s
 
 
+def parked_recovery(host, direction):
+    """The old x=806 parking spot must no longer relaunch a missed parcel."""
+    s = start_switch(host, 2, 0, True)
+    waiting = 0
+    for _ in range(1800):
+        f = s['factory']
+        row = [keys(s, i, 0) for i in range(2)]
+        if f['direction'] == direction and f['stage'] != SWAP and waiting < 60:
+            lower = 0 if direction > 0 else 1
+            x = [p['x'] if direction > 0 else 1052-p['x'] for p in s['players']]
+            if x[lower] >= 799:
+                row[lower] = 0
+            if not f['misses'] and x[1-lower] >= 820:
+                row[1-lower] = 0
+            if f['misses'] and f['stage'] == WAIT:
+                assert 799 <= x[lower] <= 810 and not f['held'] and not s['charge'], s
+                waiting += 1
+        s = advance(host, 1, *row)
+        assert not s['retry'], s
+        if s['phase'] == 'won':
+            break
+    assert waiting == 60 and s['phase'] == 'won', s
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         host = GenericHostRuntime(PROJECT, Path(tmp))
@@ -239,9 +337,9 @@ def main():
             print('Early, late and return falls reset the team')
             for n in range(2, 7):
                 times = [delivery(host, n, i) for i in range(n)]
-                recovered = delivery(host,n,n-1,delay=1)
-                reverse = delivery(host,n,0,delay=-1)
-                print(f'4-2 {n}P all seats {times}, retry {recovered}/{reverse} ticks')
+                # Stall each human on the upper lane before their first gap.
+                retries = [delivery(host,n,i,delay=1 if i>=n//2 else -1) for i in range(n)]
+                print(f'4-2 {n}P all seats {times}, retry {retries} ticks')
             for seat in range(3):
                 delivery(host,6,seat,stall=True)
             # A late lower runner holds the shared camera. An upper runner
@@ -249,7 +347,17 @@ def main():
             for seat, tick in ((3, 11), (5, 35), (1, 25), (2, 17), (5, 145)):
                 delivery(host,6,seat,wait_at=tick)
             print('4-2 6P helpers wait for the camera and the next safe landing')
+            for d in (1,-1):
+                parked_recovery(host,d)
+            dispatch(host, 2, wait=True, interrupt=True)
+            for n in (5, 6):
+                shoulder_at_launch(host, n)
             for n in range(2, 7):
+                early, waited = dispatch(host, n, False), dispatch(host, n, True)
+                assert early < waited
+                print(f'4-2 {n}P early vs waiting for the upper crew: {early} / {waited} ticks')
+                for direction in (1, -1):
+                    delivery(host, n, manual=True, delay=direction)
                 for i in range(n):
                     missing(host, n, i)
                 print(f'4-2 {n}P every seat required, manual {delivery(host,n,manual=True,late=True)} ticks')

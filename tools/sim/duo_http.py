@@ -38,22 +38,24 @@ class Inputs:
         self.mask = 0
         self.expires = 0.0
         self.connected = True
-        self.wait_up = False
+        self.wait_up = 0
 
     def set_connected(self, connected):
         with self.lock:
             self.connected = connected
-            self.wait_up = False
+            self.wait_up = 0
             self.mask = 0
             self.pending.clear()
             self.controls.clear()
             self.expires = 0.0
 
-    def begin_transition(self):
+    def begin_transition(self, *, directions=False):
         """A heartbeat for an old hold must not become a fresh press after the epoch changes."""
         with self.lock:
             latest = self.pending[-1] if self.pending else self.mask
-            self.wait_up = bool(latest & 4)
+            # A late heartbeat from the flag must not move a player in a
+            # new room. The continuous river does not change input epochs.
+            self.wait_up = latest & (7 if directions else 4)
             self.pending.clear()
             self.mask = 0
 
@@ -67,10 +69,10 @@ class Inputs:
                 self.controls.append(value)
             else:
                 if self.wait_up:
-                    if value & 4 and time.monotonic() < self.expires:
+                    if value & self.wait_up and time.monotonic() < self.expires:
                         self.expires = time.monotonic() + HOLD_TIMEOUT
                         return True
-                    self.wait_up = False
+                    self.wait_up = 0
                 latest = self.pending[-1] if self.pending else self.mask
                 if value != latest:
                     if len(self.pending) >= 16:

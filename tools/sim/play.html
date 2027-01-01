@@ -34,7 +34,6 @@ canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer;touch-action:manip
 .notice{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#1a2a42a3;font-weight:bold;color:white;font-size:21px;gap:12px}
 .notice[hidden],button[hidden]{display:none}
 .notice button{background:var(--gold);font-size:16px}
-.game .pad-layout{justify-content:center;margin-top:auto}
 aside{flex:1;display:flex;flex-direction:column;padding:23px 25px;min-width:0;background:var(--paper);border:3px solid var(--ink);border-radius:24px;box-shadow:0 5px var(--ink)}
 .world{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:bold;color:var(--muted)}
 .world strong{color:var(--ink);font-size:16px;letter-spacing:1px}
@@ -91,7 +90,12 @@ footer{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
 footer b{color:var(--ink)}
 @media(max-width:920px){main{width:min(96vw,840px)}.stage{gap:13px}.game{width:55%}aside{padding:16px}.row{margin:14px 0 8px}.hint{padding:10px;min-height:108px}.step{padding:8px;gap:4px;font-size:13px}#seats{gap:1px;margin-bottom:10px}}
 @media(max-width:760px){main{width:min(95vw,506px);padding-top:9px}.stage{flex-direction:column;gap:19px}.game{width:100%}header{margin-bottom:12px}.brand{gap:4px}.brand small,nav kbd{display:none}h1{font-size:21px}nav{gap:6px}nav button{padding:5px 9px;gap:4px}.brand svg{width:34px}.shell{padding:7px}aside{padding:15px}.chapter{margin:10px 0 8px}h2{font-size:22px}footer{display:grid;gap:3px}.row{margin:13px 0 7px}#seats{gap:6px}.hint{min-height:84px}}
-@media(max-height:710px) and (min-width:880px){main{padding:7px 0 8px;width:850px}.game{width:460px}header{margin-bottom:10px}aside{padding:14px 21px}.row{margin:14px 0 7px}.hint{min-height:98px}footer{margin-top:13px}}
+@media(max-height:805px) and (min-width:880px){
+ main{padding:7px 0 8px;width:min(96vw,910px)}.game{width:min(55%,100vh - 205px)}
+ header{margin-bottom:10px}aside{padding:14px 20px}.row{margin:12px 0 6px}
+ .chapter{margin:12px 0 8px}.hint{min-height:90px;padding:8px 12px}.hint p{line-height:1.5}
+ footer{margin-top:13px}#seats{margin-bottom:10px}
+}
 @media(max-height:625px) and (min-width:761px){
  main{width:min(96vw,810px);padding:5px 0 8px}
  .game{width:clamp(335px,100vh - 144px,440px);gap:10px}
@@ -118,12 +122,28 @@ footer b{color:var(--ink)}
 @media(max-width:460px){#audio{padding:6px 3px}nav{gap:5px}nav button{padding:6px}nav #reset svg,nav #pause svg,.brand svg{display:none}}
 .notice.retry{inset:10% 9% auto;background:var(--ink);border:2px solid #fff7da;box-shadow:0 3px 0 #202f4a55;border-radius:14px;padding:11px 5px;color:#fff7da;font-size:clamp(14px,1.7vw,18px)}
 .hint.fail{background:#ffe0c9}
+/* On the solo console, C owns menu art and the four pad faces. Keep the
+   transparent button targets for keyboard access and the optional cue glow. */
+.screen.native,.screen.native canvas{touch-action:none;-webkit-touch-callout:none}
+.screen.native .controls button:not(.look):not(:focus-visible) .sign{opacity:0}
+.screen.sheet .controls,.screen.sheet .controls *{pointer-events:none}
+.screen.sheet .controls{display:none}
+.screen.native .controls button{cursor:pointer}
 </style>
 </head>
 <body>
 <!-- touch-pad:start -->
 <!-- The native Host serves one HTML file. duo_http.py reuses this whole block. -->
 <style>
+#helpLevels{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:9px;background:#ffffffa8}
+#helpLevels[hidden]{display:none}
+#helpLevels button{margin:0;padding:4px 7px;line-height:1.35;border:none;box-shadow:none;font-size:12px;
+  font-weight:bold;border-radius:7px;color:#37675c;background:transparent;white-space:nowrap}
+#helpLevels button:hover{background:#d1eede}
+#helpLevels button[aria-pressed=true]{background:#245c51;color:white}
+.hint>div{flex-wrap:wrap}
+.brief .line{flex-wrap:wrap;row-gap:3px}
+.brief #helpLevels{margin-left:auto}
 #levels .mine{display:flex;
   align-items:center;justify-content:center;gap:3px;background:#e9e0fa}
 #levels button.mine svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
@@ -132,14 +152,6 @@ footer b{color:var(--ink)}
 .controls button.look .sign{background:var(--gold);box-shadow:0 0 0 3px var(--ink),0 0 0 6px #fff2b4}
 .controls button.look svg{stroke:var(--ink)}
 #levels button.mine:hover{background:#ffe293}
-.pad-layout,.pad-layout button,.pad-layout div{display:flex;align-items:center}
-.pad-layout{gap:12px;font-size:14px;font-weight:800;white-space:nowrap}
-.pad-layout div{gap:3px;padding:3px;border-radius:13px;background:#e9e5d4}
-.pad-layout button{gap:6px;padding:5px 11px;min-height:34px;justify-content:center;
-  font-size:14px;border-radius:10px;box-shadow:none;background:transparent;border:2px solid transparent}
-.pad-layout button:hover{background:#fff9e6}
-.pad-layout button[aria-pressed=true]{background:var(--gold);border-color:var(--ink)}
-.pad-layout svg{width:23px;height:16px;fill:currentColor;stroke:none}
 .controls{position:absolute;inset:0;pointer-events:none;touch-action:none;-webkit-touch-callout:none}
 .controls::before{content:"";position:absolute;inset:76% 0 0;pointer-events:auto}
 .controls button{
@@ -149,69 +161,62 @@ footer b{color:var(--ink)}
   touch-action:none;--pressed:var(--gold)
 }
 .controls [data-bit="2"]{left:87%}
-.controls [data-bit="4"]{left:50%;width:20.5%;--pressed:var(--coat,#56bcff)}
-[data-pad="triangle"] .controls [data-bit="4"]{top:87%} /* 12 px above the directions at 480 × 480. */
+/* Match touch.h in the 480 px framebuffer, including scaled Duo/Six screens. */
+.controls [data-bit="4"]{
+  left:calc(100% * 52 / 480);top:calc(100% * 50 / 480);width:calc(100% * 98 / 480);
+  --pressed:var(--coat,#56bcff)
+}
+.controls [data-corner="right"]{left:calc(100% * 428 / 480)}
 /* The small signs move on press. The larger, circular touch targets stay fixed. */
 .controls .sign{
   width:67%;aspect-ratio:1.32;display:grid;place-items:center;
-  pointer-events:none;border-radius:17% / 22%;background:#76461b38;
+  pointer-events:none;border-radius:20% / 26%;background:#142441ad;
+  box-shadow:inset 0 0 0 2px #fff6da99,0 2px 0 #14244199;
   transition:transform 70ms ease-out,background-color 70ms ease-out
 }
-.controls svg{width:55%;height:auto;fill:none;stroke:#fff5c9;opacity:.96;
-  stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.controls svg{width:55%;height:auto;fill:none;stroke:#fff6da;
+  stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .controls button.down .sign{transform:translateY(5%);background:var(--pressed);
   box-shadow:inset 0 0 0 2px var(--ink)}
 .controls button.down svg{stroke:var(--ink);opacity:1}
+/* Only the direction signs need clearance below the crate at y=421. */
+.sorter .controls button:not([data-corner]) .sign{position:relative;top:25%;width:60%;aspect-ratio:1.65}
+.sorter .controls button:not([data-corner]) svg{width:50%}
 .controls button:disabled{opacity:.42;cursor:default}
 .controls button:focus-visible{outline:none}
 .controls button:focus-visible .sign{outline:3px solid var(--paper);outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.controls .sign{transition:none}}
 </style>
-<template id="pad-picker">
-  <div class="pad-layout" role="group" aria-label="按键布局">
-    <span>按键布局</span>
-    <div>
-      <button data-layout="triangle" aria-pressed="true"><svg viewBox="0 0 26 16" aria-hidden="true"><circle cx="4" cy="10" r="3"/><circle cx="13" cy="6.5" r="4"/><circle cx="22" cy="10" r="3"/></svg>浅三角</button>
-      <button data-layout="row" aria-pressed="false"><svg viewBox="0 0 26 16" aria-hidden="true"><circle cx="4" cy="8" r="3"/><circle cx="13" cy="8" r="4"/><circle cx="22" cy="8" r="3"/></svg>水平</button>
-    </div>
-  </div>
-</template>
 <template id="touch-pad">
   <div class="controls" role="group" aria-label="画面按键">
     <button data-bit="1" aria-label="向左"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M28 16H4l10-10M4 16l10 10"/></svg></span></button>
-    <button data-bit="4" aria-label="跳跃"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27V4L6 14M16 4l10 10"/></svg></span></button>
+    <button data-bit="4" data-corner="left" aria-label="左上角跳跃"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27V4L6 14M16 4l10 10"/></svg></span></button>
+    <button data-bit="4" data-corner="right" aria-label="右上角跳跃"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27V4L6 14M16 4l10 10"/></svg></span></button>
     <button data-bit="2" aria-label="向右"><span class="sign"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 16h24L18 6M28 16L18 26"/></svg></span></button>
   </div>
 </template>
 <script>
 'use strict';
-function mountLayout(parent, clearInputs){
-  const choice=document.getElementById('pad-picker').content.firstElementChild.cloneNode(true);
-  const buttons=choice.querySelectorAll('button');
-  const key='snap_jump.padLayout';
-  function display(layout){
-    document.documentElement.dataset.pad=layout;
-    for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.layout===layout));
-  }
-  let saved;
-  try{saved=localStorage.getItem(key)}catch{}
-  display(saved==='row'?'row':'triangle');
-  for(const btn of buttons)btn.onclick=()=>{
-    const layout=btn.dataset.layout;
-    if(layout===document.documentElement.dataset.pad)return;
-    clearInputs();
-    display(layout);
-    try{localStorage.setItem(key,layout)}catch{}
-  };
-  parent.append(choice);
-}
 function labelPad(buttons,mine,intro=false){
   for(const btn of buttons){
     const bit=Number(btn.dataset.bit);
     btn.hidden=intro&&bit!==4;
-    const label=bit===4?'跳跃':(bit===1?'向左':'向右')+(mine?'低头，帮同侧邻车助跳':'');
+    const label=bit===4?(btn.dataset.corner==='left'?'左上角跳跃':'右上角跳跃'):
+      (bit===1?'向左':'向右')+(mine?'低头，帮同侧邻车助跳':'');
     btn.setAttribute('aria-label',btn.dataset.owner+label);
     btn.title=label+' · '+btn.dataset.key;
+  }
+}
+// Both corners send the same jump bit. Highlight only the original contact
+// side(s), or both for a keyboard jump. The solo Host captures on the panel.
+function paintPad(buttons,held,mask,fingers){
+  const jumps=[];
+  for(const [source,bit] of held)if(typeof source==='number'&&bit===4)jumps.push(source);
+  for(const btn of buttons){
+    const side=btn.dataset.corner;
+    const down=!!(mask & Number(btn.dataset.bit));
+    btn.classList.toggle('down',down&&(!side||!jumps.length||jumps.some(id=>
+      fingers?.has(id)?(fingers.get(id).x<240)===(side==='left'):btn.hasPointerCapture(id))));
   }
 }
 function mountPad(screen, name, hints, held, change){
@@ -224,9 +229,9 @@ function mountPad(screen, name, hints, held, change){
     btn.onpointerdown=e=>{
       if(e.button!==0||btn.disabled)return;
       e.preventDefault();
-      // One direction per pad. Capture the initial hit until this contact ends.
+      // First direction wins. Either jump can keep the shared key held.
       for(const [source,value] of held){
-        if(typeof source==='number' && (value & (bit===4 ? 4 : 3)))return;
+        if(typeof source==='number' && bit!==4 && (value & 3))return;
       }
       btn.setPointerCapture(e.pointerId);
       change(e.pointerId,bit);
@@ -287,10 +292,441 @@ function mountStages(container,start){
     container.append(el);
   }
 }
+// Hints only affect the presentation. Changing help never resets a run.
+let helpLevel=0;
+const countBits = value => (value>>>0).toString(2).split('1').length-1;
+function mountHelp(parent,refresh){
+  const modes=document.createElement('span');
+  modes.id='helpLevels';
+  modes.setAttribute('role','group');
+  modes.setAttribute('aria-label','提示程度');
+  ['目标','线索','详解'].forEach((name,i)=>{
+    const button=document.createElement('button');
+    button.textContent=name;
+    button.setAttribute('aria-pressed',String(i===helpLevel));
+    button.onclick=()=>{
+      helpLevel=i;
+      for(const b of modes.children)b.setAttribute('aria-pressed',String(b===button));
+      refresh();
+    };
+    modes.append(button);
+  });
+  parent.append(modes);
+}
+const grassPath=[[],['风铃小径'],['搭肩翻墙','捎我去敲铃'],['两岸交班','水车摆渡','河心选铃'],
+  ['双桥风车','吊篮接力','风中接人']];
+function sceneName(s){
+  if(s.level===3){
+    const m=s.meadow;
+    if(!m.rig)return m.choice?m.choice===1?'金缆 · 岸上发力':'青缆 · 船上发力':'两岸选缆';
+    const line=m.rig===1?'金缆':'青缆';
+    if(!m.hook)return line+' · '+(!m.stage?'前往码头':m.phase===2?'河心选铃':'水车摆渡');
+    return m.hook===1?'金铃 · 你拉我跳':'青铃 · 同船借力';
+  }
+  const path=grassPath[s.level];
+  return (s.meadow.stage+1)+' / '+path.length+'　'+path[s.meadow.stage];
+}
+function sceneChanged(s,prev){
+  return !!s.meadow&&prev?.level===s.level&&s.meadow.stage!==prev.meadow?.stage;
+}
+function highlightScene(label){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  label.animate([{backgroundColor:'#ffe293',boxShadow:'0 0 0 4px #ffe293'},
+    {backgroundColor:'transparent',boxShadow:'0 0 0 4px transparent'}],{duration:1400});
+}
+function sceneHint(s){
+  const m=s.meadow,phase=m.phase;
+  const names=mask=>s.players.flatMap((_,i)=>mask&(1<<i)?[i+1]:[]).join('、')+' 号';
+  const team=names(m.team), others=names(((1<<s.count)-1)^m.team);
+  const pick=(title,goal,clue,full)=>[title,[goal,clue,full][helpLevel]];
+  if(s.retry||s.falling){
+    if(s.level===3)return ['落水了',m.hook?'保留选好的铃和分工，从河心继续。':'保留缆绳和分工，回到码头。'];
+    return ['本段重试','有人落水了。前面完成的部分保留，回到「'+grassPath[s.level][m.stage]+'」。'];
+  }
+  if(s.level===2){
+    if(s.unlocked)return ['两只铃都响了','全员走到右边的旗子下集合。'];
+    if(!phase)return pick('让两只铃依次响起','刚才留下托人的 '+team+'，这次铃铛认得你的颜色。',
+      '想想上一段是谁踩着谁的帽子上去的。这次换一下。',
+      team+' 向右跳上同伴的帽子。让下面的人往右走，驮着乘客从第一只铃下经过。');
+    return pick('还有一只高铃','让 '+team+' 碰响高处的铃铛。','看看长板上的重量，能不能改变那只铃的高度？',
+      others+' 全部压住绿板。底座把 '+team+' 驮到右边门前，等高铃降到底，让乘客原地起跳。');
+  }
+  if(s.level===3&&m.stage===1){
+    const boat=m.rig===2, drive=boat?'船上':'岸上';
+    if(phase===3)return m.hook===1?['金铃 · 你拉我跳',team+' 去右岸拉船，'+others+' 等船返回。']:
+      ['青铃 · 同船借力','船会掉头接人。等大家上船，一起把船头翘起来。'];
+    if(m.timer)return ['两只铃一起响了','还没选定。等灯停闪，让一个人来敲。'];
+    if(phase===2)return pick('选好再跳，敲一只铃',
+      '左边金铃分头行动，岸上拉船，船上跳抓吊环。右边青铃全员同船，先搭肩，再撬起队友。',
+      '看铃上方的小人。左铃让 '+team+' 上岸拉船，'+others+' 跳抓环。右铃先借肩过树杈，再压船头接应。',
+      team+' 在船上左右走，白框预览当前选择。到左铃下跳选拉船抓环，右铃下跳选同船借力。');
+    if(phase===1)return ['去河心选铃','站稳，先看两段预演。左铃分工拉船抓环，右铃同船搭肩借力。'];
+    if(s.bases!==m.team||s.plate!==(((1<<s.count)-1)^m.team))return pick('按帽号登船',
+      '送守桥的 '+team+' 先过河，'+others+' 留在左岸。',
+      '船底和岸边写着帽号。站错了位置，可以借肩换位。',
+      others+' 往左退，'+team+' 向右跳过队友上船。等两边的帽号全部变绿。');
+    return pick('给船一股力',
+      (boat?'青缆系在船底。':'金缆系在岸边。')+'看看哪一端在动。',
+      '回想一下守桥时的站位。这次要让'+drive+'的踏板感受到落地的冲击。',
+      (boat?team:others)+' 中选一名脚踩'+(boat?'船板':'左岸')+'的队员原地跳，落地后全员站稳。');
+  }
+  if(s.level===3){
+    if(m.hook===1){
+      const driver=m.driver+' 号',dir=m.pull<0?'左':'右';
+      if(phase===0)return pick('去右岸接手绞盘',team+' 先过河，'+others+' 在左岸等船。',
+        '右岸的绞盘要有人操作，看看船员的帽号。',team+' 等船靠岸后一直往右走，在绞盘下排好。');
+      if(phase===1)return pick('把空船送回去','右岸的 '+team+' 负责把船送回左岸。',
+        '看绞盘上的帽号。松手船就停，按反方向能退回去。',driver+' 按住左键送船，绞盘换号时交给下一人。');
+      if(phase===2)return pick('跳上船',others+' 登船，右岸等人上齐。',
+        '船沿比岸高一点，走不上去就试试跳。',others+' 走到左岸尽头，按住右键跳上船，往右站满空位。');
+      if(phase===4)return ['吊环带人过闸','先别松手。等吊环停下，让绞盘把船拉到脚下。'];
+      if(phase===6)return pick('把同伴拉到右岸','全员都接住了，拉船靠岸。',
+        '看绞盘上的帽号。',driver+' 按住右键，直到船头碰到码头。');
+      if(phase===7)return ['走上右岸',others+' 向右走下船，到绞盘下方集合。'];
+      const grab=phase===3, title=grab?'跳起来抓住吊环':'把船拉到脚下';
+      const missing=names((((1<<s.count)-1)^m.team)&(grab?~s.plate:s.plate));
+      if(s.charge)return grab?['差一点没抓住','调整船的位置再跳，拉过头可以倒回去。']:
+        ['安全绳拉住了你','等船接到脚下，再按一次跳。'];
+      if(!m.pull)return pick(grab?'对准了，抓环':'对准了，松手',
+        missing+(grab?' 跳起来抓环。':' 再跳一次，落回船上。'),
+        '船和吊环对齐了，先让绞盘停下来。',team+' 松开方向键。'+missing+(grab?' 原地跳抓环。':' 按一下跳，松手落回船上。'));
+      return pick(title,grab?'岸上拉船，船上找机会抓环开闸。':'岸上找准落点，吊环上的人等船来接。',
+        '看吊环下方的标记。松手就能刹船，过头了可以往回拉。',
+        driver+' 向'+dir+'拉船，对齐后松手。'+missing+(grab?' 跳抓环。':' 再按跳落回船上。'));
+    }
+    if(!phase)return ['掉头接人','船正在回左岸。这次大家要站在同一艘船上。'];
+    if(phase===1)return m.timer?['船板展开了','等两侧的船板展开，注意浮木的位置。']:
+      pick('全员上船','给 '+others+' 留出上船的位置。',
+        '被船员挡住了？让船上的人往右让一让。',team+' 向右让出空间，'+others+' 向右走上船。全员站稳等船板展开。');
+    if(phase===4)return ['船头扣住码头','站稳，等船身回平。'];
+    if(m.fork){
+      const left=s.players.filter(p=>p.x<m.mid-16);
+      const right=s.players.filter(p=>p.x>m.mid+16);
+      if(s.players.some(p=>p.floor===3))return ['踩上树杈了','往右走下树杈，给后面的人留出落脚的地方。'];
+      if(m.boost)return ['借力起跳','继续往右，越过树杈再落回甲板。'];
+      if(s.charge&&m.high)return ['船尾弹起来了！',names(m.high)+' 现在向右跳。错过了，船头可以再跳一次。'];
+      if(!right.length)return pick('先送谁过树杈？','树杈比一个人跳得还高。先把一位队友送到船头。',
+        '想想上一关，谁的帽子能当台阶？',
+        '一个人在树杈左边站稳。另一人跳到他帽子上，站稳再向右跳。');
+      if(!left.length)return ['在船头会合','越过树杈后往右让一让，等全员站上右半边。'];
+      if(left.length>1)return pick('再送一位队友','先过来的人往右让一让，船尾还有人要过树杈。',
+        '船尾的人还可以搭肩。留到最后的那个人，要靠船头接应。',
+        '船头往右让位。船尾的人轮流踩着队友的帽子向右跳，只留最后一人。');
+      return pick('轮到船头接应了','留在船尾的人没有肩膀可踩了。怎样让他跳得更高？',
+        '船头像跷跷板的一头。试试压远一点，或者让船头的人跳起来再落下。',
+        '船尾站在树杈和左端中间。船头走到最右压稳，或在右半边跳落，趁船尾翘起向右跳。');
+    }
+    if(phase===2&&m.travel===83&&s.players.some(p=>p.x>m.mid-20))
+      return ['让出船板中间','浮木快顶上来了。全员先靠左，别站在金色缝口上。'];
+    const stern=phase===2, side=stern?'左':'右', end=stern?'船尾':'船头';
+    const balanced=(stern?-m.weight:m.weight)>=m.target && countBits(s.bases)===s.count;
+    if(balanced)return [stern?'船头翘起来了':'船尾翘起来了',stern?'保持站位，等浮木滚到船底正中。':'保持站位，等船尾越过浮木。'];
+    return pick(stern?'让船头骑上浮木':'换边，抬起船尾',
+      stern?'看看浮木挡住了哪一头。船头得再高些。':'树杈沉下去了。让船尾也越过浮木。',
+      '船像跷跷板。看重心标记，试着一起压低'+end+'。搭肩时重量都压在下面的人脚下。',
+      '全员往'+side+'走到'+end+'，让重心进入端区。'+(stern?'等树杈冒出来。':'保持到靠岸。'));
+  }
+  if(m.stage===2){
+    const side=m.wind>0?'右':'左';
+    if(phase===3)return ['邮戳盖好了','全员去右边的旗子下集合。'];
+    if(phase===2)return ['没接稳，信飞回去了','留在屋顶，再试一次。也可以交换分工。'];
+    if(phase===1)return pick('接住 '+m.carrier+' 号！','风往'+side+'吹，接稳带信的队友。',
+      '看地上的落点。离得近的人也能接。',
+      '往'+side+'跟上落点，站稳让 '+m.carrier+' 号落到帽子上。空中的人也能左右微调。');
+    return pick('把信带回来','够到信，再接稳被风吹走的队友。',
+      '信在谁的头顶？看看风向袋，起跳后还会落在原地吗？',
+      '在信下搭肩，上面的人再跳一次。风往'+side+'吹，下面的人跑去接。'+(s.count>2?'旁边的队友也能接。':''));
+  }
+  const first=Math.ceil(s.count/2);
+  if(!phase)return pick('让吊篮升上去',
+    '让首班 '+first+' 人到达右上方的蓝板。','橙板和吊篮分开计重。篮子开动后，谁还得留在下面？',
+    '留 '+(s.count-first)+' 人压橙板，其余人站稳在木篮上。升到顶后向右跳，踩齐蓝板。');
+  if(phase===1)return pick('接回留守的人','让空篮回到下层。','留心蓝板的重量和绳子的方向。',
+    '上方的人压住蓝板，等吊篮到地面，再让下方的人登篮。');
+  if(phase===2)return pick('最后一趟','把留守的人也送到上层。','人到齐了还不动？风车可能还在反转。',
+    '让下方的人全部上篮。右上蓝板的人往左挪开一人，留在高台上。吊篮升顶后再向右让路。');
+  return ['全员到右上方集合','给后面的伙伴留出落脚的地方。'];
+}
+function sceneSeat(s,i){
+  const m=s.meadow,bit=1<<i;
+  if(s.wet&bit)return '落水';
+  if(s.level===2)return s.ready&bit?'到达':m.team&bit?'敲铃':s.bases&bit?'托举':s.plate&bit?'压板':'伙伴';
+  if(s.level===3){
+    if(m.stage===1)return s.bases&bit?'船上':s.far&bit?'靠岸':m.team&bit?'乘船':'岸边';
+    if(s.ready&bit)return '到达';
+    if(m.hook===1){
+      if(m.team&bit)return m.phase===0?'上岸':i+1===m.driver&&[1,3,5,6].includes(m.phase)?'拉船':'绞盘';
+      return s.plate&bit?'挂环':s.bases&bit?'船上':'等船';
+    }
+    if(m.fork){
+      const p=s.players[i];
+      if(p.floor===3)return '树梢';
+      if(m.boost&bit)return '借力';
+      if(p.floor===2)return '搭肩';
+      if(!p.floor)return '跳跃';
+    }
+    return s.plate&bit?'船尾':s.far&bit?'船头':s.bases&bit?'船中':'登船';
+  }
+  if(m.stage===2){
+    if(m.phase===3)return s.ready&bit?'到达':'集合';
+    if(m.phase===1)return m.carrier===i+1?'带信':'接人';
+    return s.players[i].support>=0?'搭肩':s.players[i].floor?'屋顶':'跳跃';
+  }
+  return s.bases&bit?'吊篮':s.far&bit?'蓝板':s.plate&bit?'橙板':s.ready&bit?'到达':'移动';
+}
+function sceneMetrics(s){
+  const m=s.meadow,n=s.count,k=Math.floor(n/2);
+  if(s.level===2)return [[['托举',+!!s.bases,1,'step'],['绿板',countBits(s.plate),n-1,'plate'],['铃铛',m.phase,2,'bell']],
+    s.unlocked?'门已开':m.travel===24?'高铃已落下':m.phase?'高铃':'低铃'];
+  if(s.level===3){
+    if(m.stage===1)return [[['左岸',countBits(s.plate&~m.team),n-k,'plate'],['乘船',countBits((s.bases|s.far)&m.team),k,'wave'],
+      ['选铃',+!!m.hook,1,'bell']],['等发船','离岸','河心选铃','铃响了'][m.phase]];
+    if(m.hook===1){
+      const action=['上岸','送回空船','登船','抓环','滑过闸门','接人','拉回码头','下船'][m.phase];
+      return [[['绞盘',countBits(s.far),k,'plate'],m.phase===3||m.phase===4?
+        ['抓环',countBits(s.plate),n-k,'bell']:['乘船',countBits(s.bases&~m.team),n-k,'wave'],
+        ['到岸',countBits(s.ready),n,'flag']],action];
+    }
+    if(m.fork)return [[['站稳',countBits(s.bases),n,'plate'],['接应',+!!s.far,1,'step'],
+      ['船头',countBits(s.far),n,'flag']],m.boost?'借力起跳':s.charge?'回弹中':s.far?'船头接应':'越过树杈'];
+    return [[['同船',countBits(s.bases),n,'wave'],['船尾',countBits(s.plate),n,'plate'],
+      ['船头',countBits(s.far),n,'plate']],['掉头','等人上船','越过浮木','船尾越木','靠岸'][m.phase]];
+  }
+  if(m.stage===2)return [[['取信',Number(m.phase===1||m.phase===3),1,'letter'],
+    ['接稳',Number(m.phase===3),1,'step'],['集合',countBits(s.ready),n,'flag']],
+    m.phase===3?'已盖章':m.phase===2?'信飞回去了':(m.wind>0?'风向 →':'← 风向')];
+  return [[['橙板',countBits(s.plate),k,'plate'],['吊篮',countBits(s.bases),m.phase<2?n-k:k,'step'],
+    m.phase<3?['蓝板',countBits(s.far),n-k,'plate']:['到达',countBits(s.ready),n,'flag']],
+    ['首班','空篮回程','接人','到顶'][m.phase]];
+}
+// The side or height of the first pair on the pad determines who can
+// leave. Derive the advice from the players, never from their seat order.
+function midBrakeHelp(s){
+  const f=s.factory, group=s.players.flatMap((p,i)=>f.middle&(1<<i)?[{...p,id:i+1}]:[]);
+  const pick=(title,goal,clue,full)=>[title,[goal,clue,full][helpLevel]];
+  const next=s.count===2?'下一层由最靠左的人守板。':'下一层由靠左的一组守板。';
+  if(helpLevel===2&&f.cue===4&&s.players[s.active].floor)return ['先跳再向左','已经到边沿了。松开方向键，按空格起跳，马上按住 A。'];
+  if(!group.length)return pick(f.rescue===1?'黄板补住了':'中途换岗','把刹车交到左边。'+next,
+    '黄板连着左边的挡板。看看中台的两个脚印。',
+    '先让 '+f.target+' 人压住右边黄板，派一人向左跳上中台。站右边让人搭肩，靠左能留出空位。');
+  if(group.length===1){
+    const p=group[0], yellow=countBits(f.near_bar)>=f.target;
+    const across=s.players.filter(q=>q.x<180).length, need=s.count-f.target-across;
+    if(across&&need>0)return pick('再送 '+need+' 人','蓝板还缺人，继续在中台交班。',
+      '留一人压着中台，右边的队友可以上来补位。',
+      p.id+' 号守在中台，再接一人上来。左岸的队友往左贴墙站。');
+    if(across)return pick('守住中台','等左边的蓝板亮齐，再让最后一人离开中台。',
+      '看蓝板下还缺几格。中台一松，挡板就会合上。',
+      '让 '+p.id+' 号继续守中台。先过的人往左靠墙，等蓝板锁住再走。');
+    const right=p.x>=213;
+    return pick(yellow?'谁先去左边？':f.rescue===3?'中台补住了':'中台已接班',
+      yellow?(right?'可以借肩，也可以往左让位。':'右边留出空位了。')+next:'一人守住中台，另一人去蓝板。'+next,
+      right?'站在右脚印能托人。往左挪，右踏板会怎样？':'右踏板沉下去了。队友站上去，谁能从高处起跳？',
+      p.id+' 号'+(right?'站在右脚印上，让队友向左跳到帽子上。':'靠左站稳，等队友跳到右脚印上。')+
+      (yellow?'现在可以松开黄板。':'等挡板放平再跳。'));
+  }
+  group.sort((a,b)=>a.y-b.y||a.x-b.x);
+  const lead=group[0],stacked=lead.support>=0;
+  if(f.flap<f.open_ticks)return ['等挡板放平',countBits(f.near_bar)>=f.target?'黄板还拉着钢索，右边的人可以松脚了。':'中台别松脚，等钢索放下挡板。'];
+  return pick(stacked?'搭肩过闸':'并排换脚',
+    '一人守中台，一人去蓝板。'+next,
+    stacked?'上面的人跳走，脚印还会亮吗？':'看看两人的脚下，哪边更高？',
+    lead.id+' 号向左跳到蓝板，继续靠墙。'+(stacked?'脚下':'右边')+'的队友留在中台，等锁扣合上。');
+}
+function trailingPusher(s){
+  const f=s.factory;
+  if(s.level!==13||!f?.required||f.phase||f.box>=f.slot||f.slip_ticks||
+     f.net<f.required||f.speed_pct||!s.players.some(p=>p.x-s.camera>=458&&p.x<f.box))return -1;
+  return s.players.findIndex(p=>p.x-s.camera<=22);
+}
+function slopeHelp(s){
+  const f=s.factory, missing=f.required-f.net;
+  const title=f.speed_pct<0?'箱子正在下滑':'推力不足';
+  const force=countBits(f.pushers)+' 人向右推，'+countBits(f.opposing)+' 人反推。';
+  const goal=(f.opposing?force:'')+'上坡还差 '+missing+' 人的力。';
+  const clue=f.opposing?'箱子两侧的力会抵消。看谁的手朝另一边。':'看看队伍后面。只要贴着队友，后排也能出力。';
+  const detail=has(f.opposing,s.active)?'松开左键就能撤力。':f.practice?'贴紧队友，按住 D 或 →。':
+    '后排向右贴紧队友。推箱的人别起跳，跳起就会断开。';
+  return [title,[goal,clue,goal+detail][helpLevel]];
+}
+function separateFeet(s){
+  const f=s.factory;
+  // Select a rider at the top of the stack so they can step off first.
+  const i=s.players.findIndex((p,j)=>has(f.stacked,j)&&!s.players.some(q=>q.support===j));
+  if(i<0)return;
+  const rider=(i+1)+' 号';
+  const dispatch=s.level===14&&has(f.team,i)&&f.stage===0&&!f.misses;
+  const inView=p=>f.direction>0?p.x-s.camera:480+s.camera-p.x;
+  const crowded=dispatch&&s.players.some((p,j)=>has(f.team,j)&&inView(p)<=48)&&
+    s.players.some((p,j)=>!has(f.team,j)&&inView(p)>=432);
+  const downstairs=s.level===16&&(f.stage===2||f.stage===3&&has(f.team,i));
+  const where=s.level===13?'斜车踏板':dispatch?'发货板':s.level===14?(has(f.team,i)?'黄台':'蓝台'):
+    (downstairs?'楼下黄板':'楼上黄板');
+  const goal=crowded?'上层先给下层留点空位。':'每人踩亮一个脚印。';
+  const clue=crowded?'两队顶到了画面两边，骑在帽子上的人没地方落脚。':
+    '看看谁还在队友的帽子上，两个人只亮了一个脚印。';
+  const back=f.direction<0?'右':'左';
+  const detail=crowded?'上层在安全处往'+back+'退几步。'+rider+'往'+back+'下肩，再补空位。':
+    dispatch?rider+'往'+back+'走下帽子，在发货板的空位停住。':
+    s.level===14?rider+'从帽子走到板上空位，留意小旗，别走过头。':
+    downstairs?rider+'往空位挪下肩，留在黄板上，别靠近齿轮。':
+    rider+'从帽子走到空板上。挤在最右边时，先向左下肩。';
+  return [where+'缺脚印',[goal,clue,detail][helpLevel]];
+}
+function shortHelp(s){
+  if(s.meadow?.stage&&!s.demo&&!['won','paused'].includes(s.phase))return sceneHint(s);
+  if(s.level===15&&s.phase==='playing'&&!s.retry&&!s.demo){
+    const f=s.factory;
+    if(f.tension)return ['皮带绷紧了！',f.stage===4?
+      (s.players.some(p=>p.x<180)?'中台补踩，或左边接手！':'快踩住中台或补回黄板！'):'左边补齐蓝板，或右边回踩黄板！'];
+    if(!f.timer&&(f.stage===4||f.stage===5)){
+      if(f.speed<0)return ['皮带在反卷！',f.stage===4?'回踩黄板，或在中台站稳。':'左边的蓝板缺重，快回去补踩。'];
+      if(f.stage===4)return midBrakeHelp(s);
+      if(helpLevel<2){
+        const title=f.rescue===2?'左边抢救成功':'左边已接班';
+        return [title,helpLevel===0?'蓝板保持踩稳，中台的队友可以走了。':f.misses?'弹簧已用过。再松脚，皮带就会反卷。':'锁扣合上了。蓝板要有人，等全队到齐。'];
+      }
+    }
+  }
+  if(s.level===7&&s.phase==='playing'&&!s.demo&&!s.unlocked){
+    const express=expressHelp(s);
+    if(express)return express;
+  }
+  if(s.level===3&&s.unlocked&&s.phase==='playing'&&!s.demo&&!s.retry&&!s.falling&&
+    s.players.every(p=>p.x>=336)){
+    return ['沿缆绳去码头',['全员沿缆绳往右走。刚才守左板的队员要上船。',
+      '留意缆绳和帽号。先过桥的人可以给守桥的人让出船头。',
+      '全员向右走到码头。守左板的人优先走到船头，被挡住就跳过队友。'][helpLevel]];
+  }
+  const m=s.mine,b=s.mail?.box;
+  if(s.phase==='playing'&&!s.demo&&!s.retry){
+    if(s.level===13&&s.factory?.slip_ticks&&s.factory.net<s.factory.required)return slopeHelp(s);
+    const tail=trailingPusher(s);
+    if(tail>=0)return ['等队尾跟上',[
+      '推力够了，队伍拉得太远，货箱停在画面边上。',
+      '看看画面最左边的队友。大家靠近一点，镜头就能往前走。',
+      (tail+1)+' 号向右跟上，推箱的人继续按住。'
+    ][helpLevel]];
+    if(s.factory?.stacked&&!(s.level===14&&s.factory.edge<0)&&!(s.level===16&&s.factory.flags&1)){
+      const unstack=separateFeet(s);
+      if(unstack)return unstack;
+    }
+    if(s.mail?.reel&&!s.mail.reel.gear)return reelHelp(s);
+    if(b)return parcelHelp(s);
+    if(s.mail?.cross&&!s.unlocked)return crossHelp(s);
+    if(trioPass(s.mail)&&!s.mail.spring)return trioHelp(s.mail);
+    if(s.level===6&&s.mail.spring)return springHelp(s);
+    if(m?.transfer)return transferHelp(s);
+    if((s.level===11||s.level===12)&&m.section>1&&(!m.step||(m.beat===1&&m.due>m.cue))){
+      const order=m.order.slice().reverse().map(i=>i+1).join(' · ');
+      const title=m.rotating?'吊车换位':m.step?'新车序':'按方向键重试本段';
+      const lead=m.order[0]+1;
+      const cue=helpLevel===2?lead+' 号领车，'+(m.order[1]+1)+' 号能帮他高跳。':helpLevel?'看看现在谁挨着你。':'';
+      return [title,'从车尾到车头　'+order+' 号。'+cue];
+    }
+    if(reportCards(s)&&!m.hung)return [m.step?'给邻车报牌':'按方向键发车','金框是你。给邻车报「高、小、低」，听队友报自己的牌。'];
+    if(s.level===16){
+      const warning=liftWarning(s);
+      if(warning)return warning;
+    }
+  }
+  // Keep live safety, recovery, and the first stopped lesson in all modes.
+  if(helpLevel===2||s.phase!=='playing'||s.demo||s.retry||s.falling||m?.lesson||m?.hung||
+     m?.swing||m?.waiting||m?.release||m?.rotating||s.factory?.edge<0)return;
+  const clue=helpLevel===1;
+  if(s.level<=4&&s.players.some(p=>!p.floor&&p.y>342))return;
+  if(s.level===3){
+    if(s.unlocked)return ['缆绳已锁定',clue?'右板还能撑桥。守板的人等队友上岸再走。':'接上守桥的人，沿缆绳向码头前进。'];
+    const far=s.count-Math.floor(s.count/2);
+    const right=countBits(s.far)>=far, left=countBits(s.plate)>=s.count-far;
+    if(s.charge)return ['两盏灯都亮了','桥下的进度条正在接通门锁。'];
+    if(clue&&left&&right)return ['两岸都够重了','有人还在走动，看看进度条。'];
+    if(clue)return ['两岸的灯',right?'右板能撑桥。守桥人压住左板哪一侧，会影响谁能开船。':'一盏灯够铺桥，开门时看看另一岸。左板的重心会选定缆绳。'];
+    return ['点亮两岸的灯',s.bridge?'桥已接通，出口还锁着。留意左板选中了哪条缆。':'让全队过河，去码头接船。左板的两种颜色会改变船的动力。'];
+  }
+  if(s.level===4&&s.unlocked){
+    if(s.upper===s.crew)return ['上组已到齐','一起去旗子下集合。'];
+    if(!s.deck)return ['上层落台断电','下组回到右板，已落在固定台的人可以原地等。'];
+    return ['接应上组',clue?'风车旁的平台只在右板亮着时计数。':'等上层落台亮勾，再全员集合。'];
+  }
+  if(m){
+    if(!m.step)return [mineSection(m), (m.intro?'点跳键发车。':'按方向键发车。')+
+      (m.section>1?'从这一段继续，之前的矿灯已保存。':m.practice?'金框是你的车。关闭陪练可体验全员手动。':'全列通过才能点亮矿灯。')];
+    if(m.intro){
+      if(m.rail_to)return [railPair(m),clue?'看看亮线从哪只车轮连到了后车。':'让整列车安全通过，别让亮线断开。'];
+      const goal=['全列越过木头。','越过双石，让每辆车经过中间的青轨。','全列越过短沟，点亮所有进站灯。'];
+      const hints=['看自己的前轮和黄线。','双石之间，车轮贴着青轨时会亮绿灯。','后车越沟时，前车的轮子还要贴着青轨。'];
+      return [mineSection(m),(clue?hints:goal)[m.section-1]];
+    }
+    if(m.level===10&&m.section<=2)return;
+    return [mineSection(m),clue?'看清邻车前面是高石还是矮棚，决定向哪边压。':
+      (m.level===12?'带着全队下坡。最后一段共用一只保险钩。':'让全列通过障碍。注意车序和帽号。')];
+  }
+  if(s.mail&&s.unlocked)return ['信件已投妥',s.mail.cross&&s.count===4?'离开外沿高台，各自回到一个普通方格站稳。':'全员在终点方格站稳。'];
+  if(s.mail?.swap===1)return ['收件人换位了',clue?'看邮垫上新的帽号，给交叉的队友让路。':'按新帽号集合。'];
+  if(s.level===6&&s.mail.launched)return ['开关亮了',clue?'落点下的邮垫还缺哪一张网？':'落回邮垫，和搭档一起接信。'];
+  if(s.level===6&&countBits(s.mail.seals)===3){
+    const m=s.mail;
+    if(m.pos[0]===6)return ['信到 F 了',clue?'看看邮筒下方的网。':'把信投进邮筒。'];
+    return ['三个开关都亮了',clue?'看看 E 和 F 的两张网。':'把信送到 F 垫，再投进邮筒。'];
+  }
+  if(s.level===14&&[0,2].includes(s.factory.stage)){
+    const f=s.factory;
+    const title=f.stage===2?'错轨，货箱回收中':f.misses?'从回收板重发':'下层发货，上层换轨';
+    const hint=f.direction<0&&f.cleared&&!f.done?'第二处断轨的落脚点入画了吗？':'黄板踩齐就会发货，什么时候踩齐由你们定。';
+    return [title,gapReport(s)+(clue?hint:'可以抢发，也可以等等队友。')];
+  }
+  if(s.level===16&&s.factory.waiting){
+    const f=s.factory;
+    return [waitingBelow(s),f.stage===5?'等楼下的队友搭上末班车。':
+      clue?'谁能在楼上接手，把空梯送回去？':'先到的人还要把梯送回楼下。'];
+  }
+  if(s.level===2&&s.count>2&&clue&&s.bases&&!s.lift&&countBits(s.plate)<s.count-1){
+    return ['一起翻过高墙','墙上往前让，墙下看帽子。上一位跳开，下一位就能借肩。'];
+  }
+  const rooms={
+    1:['跳过两道沟','每个人都要亲自点响风铃。落水会全队重来。','自己从岸上起跳，落在对岸队友的帽子上也算。'],
+    2:['一起翻过高墙','让最后一个人也能登上墙顶。','试试踩在队友帽子上。墙上的长板会改变墙脚。'],
+    4:['启动风车','让上下两组都过河，到旗子下集合。','高台和右板分别控制不同的桥。'],
+    5:['寄出第一封信','把每封信送进亮起的邮筒。','站稳按住跳键张网。收信人的网张好后，发信人再松开。'],
+    6:['点亮空中开关','让信穿过三道关卡。','队友的肩膀也可以当弹簧。'],
+    7:['送完所有邮件','按帽号接力，留意中途那封带翅膀的信。','在邮垫站稳，按住跳键张网。接手人准备好后，上家松手发信。'],
+    8:['去信与回程','先把信寄出去，再把大包裹送回 A。','把最后一封信送到 F，再看包裹上的帽号。'],
+    13:['全员登顶','把箱子送上坡，全员到达屋顶。','留意坡上的推力灯。换岗时，先看谁还在箱顶。'],
+    14:['让两箱货都走对轨道','留意岔口和电网。错轨后还能重发。','蓝台管换轨，黄色回收板管重发。留意两边脚下的灯。'],
+    15:['先下井，再登顶','全队下到井底，再穿过齿轮回到屋顶。','两头的刹车需要有人接手。'],
+    16:['赶上最后一班货梯','装好配重，让全员搭货梯上楼。','谁在守板？先想好最后由谁接他。']
+  };
+  const room=rooms[s.level];
+  if(room)return [room[0],room[clue?2:1]];
+}
 const mineSections=['先别帮忙','夹在中间','最后一个'];
 const firstSections=['出站试跳','隔车双石','短沟进站'];
 const headSections=['吊灯擦帽','第一回互救','别帮倒忙'];
-const runSections=['下坡前','狭窄晶洞','两道翘轨'];
+const runSections=['下坡前','狭窄晶洞','三道翘轨'];
+function reportCards(s){
+  return Number.isInteger(s.seat)&&(s.level===11||s.level===12)&&!s.demo;
+}
+function transferHelp(s){
+  const m=s.mine;
+  const groups=[];
+  for(let p=0;p<m.order.length;){
+    const width=m.order.length-p===3?3:2;
+    groups.push(m.order.slice(p,p+width).reverse().map(i=>i+1).join('·'));
+    p+=width;
+  }
+  const title='接钩　'+groups.reverse().join(' / ');
+  const basic=m.section===1?'同一横梁下商量谁先跳。先跳的车会排到本组左端，再把整列尾车调到最前。':
+    s.count>=4?'各组共用一根吊轴。每组先压左车，再换手。每轮都要各组同时压稳。':
+    '新搭档从每组左端开始。朝接钩的人压住，他跳过后换手。';
+  if(reportCards(s))return [title,basic+' 看到搭档绿灯就喊他的帽号，听到自己再跳。'];
+  if(!m.practice||helpLevel===0)return [title,basic+(s.count%2?' 三人组中间跳时，两端一起压。':'')];
+  const i=s.active,k=m.link[i],side=(k&1)?'←':'→';
+  if(!k)return [title,'本组已接好，等其他组换手。'];
+  if((k&3)===3)return [title,'选一端按住方向帮他先跳，再等两端一起回压。'];
+  if(m.pull&(1<<i))return [title,(k&3)?'点跳先接钩，或按住 '+side+' 让搭档先跳。':'队友压稳了！松开跳键再点一下，接钩后看谁还需要你回压。'];
+  return [title,(k&3)?'朝搭档按住 '+side+'，让他点跳。换手时等绿灯亮再点跳。':'等队友压稳，绿灯亮后点一次跳。抢跳要松开再按。'];
+}
 function mineSection(m){
   const list=m.intro?firstSections:m.level===10?headSections:m.level===12?runSections:mineSections;
   return '第 '+m.section+' 段 · '+list[m.section-1];
@@ -312,10 +748,11 @@ function mineChanged(s,old){
   else if(changed)mineSaved=m.section===prev?.section+1;
   // Entering a hook cancels the previous beat. A successful pull keeps
   // the rescuer's held direction through the countdown and the next beam.
-  return changed||!!(m?.hung&&!prev?.hung&&!m.resuming);
+  return changed||!!(m?.hung&&!prev?.hung&&!m.resuming)||!!(m?.transfer&&!prev?.transfer);
 }
 // This is the last rendered tick. A new tap takes effect on the following tick.
 function mineNeedsJump(m,i){
+  if(m.transfer)return !!(m.pull&(1<<i));
   if(m.hung)return !m.resuming&&m.hung===i+1&&!!m.helpers;
   return m.action[i]>=3 && !m.air[i] && !m.queued[i] && m.due>m.last_jump;
 }
@@ -342,8 +779,20 @@ function holdLesson(m,i){
     (m.action[i]===1 || m.action[i]===2) && m.lean[i]===m.action[i];
 }
 // Order runs right to left. Controls, actions and blame stay indexed by seat.
+function railPair(m){
+  return (m.order.find(i=>m.rail&(1<<i))+1)+' 号接应 '+(m.order.find(i=>m.rail_to&(1<<i))+1)+' 号';
+}
 function mineStatus(s,i){
   const m=s.mine,bit=1<<i;
+  if(m.transfer){
+    const k=m.link[i];
+    if(!k)return '已接好';
+    if((m.pull&bit)&&!reportCards(s))return '可接钩';
+    if(m.press[i]===6&&(m.lean[i]&k))return '已压稳';
+    if((k&3)===3)return '选一端';
+    if(k&4)return k&3?'商量先后':reportCards(s)?'听报号':'等拉钩';
+    return k&1?'← 压':'压 →';
+  }
   if(m.hung){
     if(m.hung===i+1)return m.resuming?'脱险':m.helpers?'再点跳':'等拉钩';
     if(!m.resuming)return m.helpers&bit?'拉住了':m.action[i]===1?'← 拉':m.action[i]===2?'拉 →':'等救援';
@@ -352,6 +801,8 @@ function mineStatus(s,i){
   const pedal=lessonPedal(m);
   if(pedal&&i===pedal.seat)return (pedal.dir===1?'← ':'→ ')+pedal.charge+'/6';
   if(m.intro){
+    if(m.rail&bit)return m.rock&bit?'青轨断开':m.air[i]?'未落地':'压轨中';
+    if(m.rail_lost&bit)return '失去接应';
     if(m.rock&bit)return m.section===3?'落沟':'撞木头';
     if(s.ready&bit)return '已进站';
     if(s.retry)return '回退中';
@@ -359,7 +810,7 @@ function mineStatus(s,i){
     if(!m.step)return '待发车';
     if(m.air[i])return '跳起';
     if(m.queued[i])return '已按跳';
-    if(mineNeedsJump(m,i))return m.due<=m.cue?'↑ 跳':'准备';
+    if(mineNeedsJump(m,i))return helpLevel<2?'前方障碍':m.due<=m.cue?'↑ 跳':'准备';
     return '等候';
   }
   if(m.late&bit)return '压晚了';
@@ -372,7 +823,7 @@ function mineStatus(s,i){
   if(m.roof&bit)return '撞矮棚';
   if(s.ready&bit)return '已通过';
   if(s.retry)return '等重试';
-  if(m.rotating)return i===m.order.at(-1)?'转到车尾':i===m.order[0]?'接任领车':'向前补位';
+  if(m.rotating)return i===m.order[0]?'接任领车':i===m.order.at(-1)?'守住车尾':'看新邻车';
   if(!m.step)return '待发车';
   if(m.failed&bit)return m.action[i]===4?'缺助力':'跳过高';
   if(m.boosted&bit)return '借力跳';
@@ -381,7 +832,9 @@ function mineStatus(s,i){
   if(holdLesson(m,i))return '按住'+(m.action[i]===1?'←':'→');
   if(m.air[i])return m.source[i]?'借力跳':'小跳中';
   if(m.queued[i])return '已按跳';
+  if(reportCards(s)&&i===s.seat)return m.lean[i]?'低头中':'听报牌';
   const action=m.action[i];
+  if(helpLevel<2&&m.level!==10)return m.lean[i]?'低头中':action?'前方障碍':'待命';
   if(!action)return m.lean[i]?'松手':'待命';
   if(action<=2){
     const arrow=action===1?'←':'→', target=m.order[m.order.indexOf(i)+(action===1?1:-1)];
@@ -423,17 +876,26 @@ function mineHint(s){
   if(s.phase==='paused')return '按 P 继续，重新按住方向键。';
   if(s.phase==='won')return '三盏矿灯全亮！按 Enter '+(s.level===stages.length?'回到草原。':'进入「'+stages[s.level].name+'」。');
   if(m.intro){
-    if(s.retry)return m.order.filter(i=>m.rock&(1<<i)).map(i=>i+1).join('、')+' 号'+
-      (m.section===3?'掉进短沟':'撞到木头')+'了，退回本段再试。';
+    if(s.retry){
+      const seats=mask=>m.order.filter(i=>mask&(1<<i)).map(i=>i+1).join('、')+' 号';
+      const rail=m.rock&m.rail,miss=m.rock&~m.rail;
+      return [rail&&seats(rail)+'车轮离开青轨',m.rail_lost&&seats(m.rail_lost)+'失去接应',
+        miss&&seats(miss)+(m.section===3?'掉进短沟':'撞到木头')]
+        .filter(Boolean).join('，')+'。回到本段再试。';
+    }
     if(!m.step)return '点一下跳键发车。看自己车上的金色箭头，亮起再点跳。';
-    if(mineSaved)return m.section===2?'两块木头隔一辆车。只看自己的提示，别跟着别人跳。':
-      '最后一道短沟，每过一辆车就亮一盏灯。等车尾进站！';
+    if(mineSaved)return m.section===2?'两块木头之间有一段青轨，车轮要落回轨道。':
+      '后车过沟时，前车留在青轨上接应。等车尾进站！';
     const riders=m.order.filter(i=>mineNeedsJump(m,i)).map(i=>i+1);
+    if(m.rail){
+      const hold=m.order.filter(i=>m.rail&(1<<i)).map(i=>i+1).join('、');
+      return (m.rail_to?railPair(m):hold+' 号')+'，保持落地压住青轨。'+(riders.length?riders.join('、')+' 号看黄线点跳。':'');
+    }
     if(!riders.length)return m.queued.some(Boolean)?'跳键已收到，等车弹起。':'等下一辆车靠近黄线。';
     return riders.join('、')+' 号'+(m.due>m.cue?'准备，等箭头亮起。':'点跳，其他人等一下。');
   }
   if(s.retry){
-    const tip=m.late?'看到方向箭头就按住，队友离轨前要压满六格。':
+    const tip=m.late?'低梁亮起就按住方向，队友离轨前要压满六格。':
       m.blame?'高石要朝队友压，棚下小跳要向外压。':
       m.early_jump?'按住方向过完低梁，前轮到黄线再点跳。':
       m.beam?'按住方向，等梁完全通过再松手。':
@@ -442,6 +904,8 @@ function mineHint(s){
     return mineCrash(m)+'。'+(s.demo?'演示将自动重试本段。':tip);
   }
   if(m.hung)return rescueHint(s);
+  if(m.transfer)return transferHelp(s)[1];
+  if(reportCards(s))return '金框是你。给邻车报高、小、低，听自己的帽号再行动。';
   if(m.lesson){
     const pedal=lessonPedal(m);
     if(pedal.seat===0){
@@ -460,11 +924,11 @@ function mineHint(s){
   if(m.level===10&&(!m.step||mineSaved))
     return ['按方向键发车。按住 → 躲软灯，后面的实心低梁也要低头。','朝高石前的队友压，双箭头的车点跳。','棚下只能小跳，压向远离队友的一边。'][m.section-1];
   if(m.level===12&&(!m.step||mineSaved))
-    return ['按方向键发车。先过矮棚再越高石，过灯后开始下坡。','下坡后每拍 0.8 秒。看自己的箭头，车序不变。','两次断轨之间有矮棚。全队共用一只保险钩，记得自己点跳。'][m.section-1];
+    return ['按方向键发车。到矿灯下商量谁先接钩。','车序已换，下坡后每拍 0.8 秒。找新邻车交班。','三处断轨之间有矮棚。全队共用一只保险钩，记得自己点跳。'][m.section-1];
   const lead=m.order[0]+1, tail=m.order.at(-1)+1;
   if(!m.step)return m.section>1?'第 '+m.section+' 段重试，仍由 '+lead+' 号领车。按键发车，R 重开整关。':
-    '按键发车，按住 ← / → 低头帮邻车。过矿灯后领车转到队尾，按键跟着帽号走。';
-  if(m.rotating||mineSaved)return '矿灯已亮！'+tail+' 号转到车尾，'+lead+' 号领车。看自己的帽号。';
+    '按键发车，按住 ← / → 低头帮邻车。过矿灯后尾车领队，按键跟着帽号走。';
+  if(m.rotating||mineSaved)return '矿灯已亮！'+lead+' 号从车尾接棒，'+tail+' 号守车尾。看自己的新邻居。';
   const moves=m.order.map(i=>m.action[i]?(i+1)+(m.queued[i]?'已按跳':
     ['','←压','→压','小跳','高跳'][m.action[i]]):'').filter(Boolean);
   return moves.reverse().join('　')||'等车尾通过';
@@ -474,16 +938,20 @@ function mineCue(s){
   if(s.phase==='won')return '全员通过';
   if(s.phase==='paused')return '已暂停';
   if(s.retry)return '重试本段';
+  if(m.transfer)return '接钩 '+countBits(m.linked)+'/'+s.count;
   if(m.hung)return m.resuming?'再出发 '+Math.ceil(m.hold/24):'救援 '+(m.hold/60).toFixed(1)+' 秒';
   if(m.lesson)return lessonPedal(m).seat===0?'换手助跳':'停车试压';
   if(m.swing)return '扶正吊灯';
   if(m.rotating)return '轮换中';
   if(!m.step)return '等发车';
+  if(reportCards(s))return '互报邻车';
+  if(m.rail&(1<<s.active))return '青轨接应';
   if(m.late&(1<<s.active))return '压晚了';
   if(m.failed&(1<<s.active))return m.action[s.active]===4?'缺助力':'跳过高';
   if(m.release&(1<<s.active))return m.action[s.active]>=3?'松手点跳':'可以松手';
   if(holdLesson(m,s.active))return '继续按住';
   if(m.waiting)return '等你起跳';
+  if(helpLevel<2&&m.level!==10)return m.rail?'青轨接应':m.intro?'看黄线':'行进中';
   if(m.practice&&m.queued[s.active])return '已按跳';
   const tap=m.due<=m.cue&&m.order.some(i=>mineNeedsJump(m,i)&&(!m.practice||i===s.active));
   if(tap)return '点跳';
@@ -496,6 +964,38 @@ function mineCue(s){
   return m.action.some(a=>a===1||a===2)?'保持低头':'等换手';
 }
 const pads=' ABCDEF';
+function expressHelp(s){
+  const {mail:m,count}=s;
+  const c=m.owners[2]+1, d=m.owners[3]+1;
+  if(m.bounce)return ['急件弹起了！',[
+    '接住信的人负责下一棒。两次都没接住，信会回到 C。',
+    'C 和 D 都能接。看弹袋上方，别让两顶帽子撞在一起。',
+    c+' 号向右跳，或 '+d+' 号向左跳，在 C、D 中间碰信。两弹都错过就回 C 重发。'
+  ][helpLevel]];
+  if(m.rescuer&&m.round===2&&m.swap===1)
+    return [m.rescuer+' 号救回急件，接手 D',helpLevel===2?exchangeHint(m):'看脚下的新帽号。负责 D 的人已经确定，其他人去各自的垫上站稳。'];
+  if(m.rescuer&&m.round===2&&m.pos[count<=3?0:1]===4&&!m.flight[count<=3?0:1])
+    return [m.rescuer+' 号接手 D',helpLevel===2?mailHint(s):
+      count<=3?'救回信的人在 D 按住跳键张网，蓄满后松手投箱。':'回到新帽号对应的垫子上，把 D 的信送往 E。'];
+  if(m.rescuer&&m.round===1&&helpLevel<2)
+    return [m.rescuer+' 号救回急件','先送齐这一轮的其他信。换位时，由救件的人接手 D。'];
+  if(!m.express)return;
+  if(helpLevel===2&&m.pad[c-1]!==3)return;
+  const ready=m.net[d-1]===m.net_ticks&&m.pad[d-1]===4;
+  if(ready)return ['急件可以直送',helpLevel===2?
+    d+' 号保持张网。'+c+' 号在 C 张满网后松手，直送 D。':'D 已经张好网，可以安全交给同伴。'];
+  return ['一封带翅膀的急件',[
+    '从 C 送到 D。可以等同伴张好网，也可以试试下面的弹袋。',
+    '只有这封信能提前发。两人都能跳起来接，接住的人负责下一棒。',
+    c+' 号在 C 按住跳键蓄满。等 '+d+' 号在 D 张网再松手可直送，提前松手就从弹袋起跳接信。'
+  ][helpLevel]];
+}
+function exchangeHint(m){
+  const left=m.targets.map((p,i)=>m.pad[i]===p?'':(i+1)+'→'+pads[p]).filter(Boolean);
+  if(!left.length)return '全员就位，松开方向键站稳。';
+  if(m.rescuer&&m.round===2)return left.join('、')+'。先给要跨过队友的人让路，可以借肩再跳。';
+  return left.join('、')+'。'+(m.round===2?'右':'左')+'边先跳，另一人从下面走。';
+}
 function mailChanged(s,old){
   return (s.mail?.returning&&!old?.mail?.returning)||
     (s.mail?.round>0&&s.mail.round!==old?.mail?.round);
@@ -508,60 +1008,328 @@ function exchangePreview(m){
   if(!stops.length)return '换位完成';
   return (stops.length===1?'到 '+stops[0]:stops.join('、')+' 收齐')+' 换位';
 }
-function boxHint(s){
-  const b=s.mail.box, top=b.top+1, base=b.base+1;
-  const stack=top+' 号跳上 '+base+' 号的肩';
-  if(b.mode===4)return '大包裹送达 A！';
-  if(b.mode===3)return '掉包了！'+base+' 号回到包裹旁，'+top+' 号重新跳上肩。'+(b.gate?'':'从杆右侧再试。');
-  if(!b.mode)return (b.leg?'换肩！':'到 F 取件。')+stack+'，在包裹旁把它托起来。';
-  if(b.mode===2)return base+' 号跑到 '+top+' 号脚下接住，别跳！';
-  if(!b.gate){
-    if(b.x-b.bar>120)return base+' 号驮着 '+top+' 号向左靠近横杆，留一块邮垫的距离。';
-    if(b.x-b.bar<24)return base+' 号先往右退，给 '+top+' 号留出起跳距离。';
-    return top+' 号向左跳过杆，'+base+' 号同时向左跑去接，别跟着跳！';
+// The hook can reverse while the parcel is in flight. From release onwards
+// use its saved momentum, never the empty trolley's current direction.
+function hookTrip(b){
+  return (b.swing||b.dir)<0?'去程追接':'回程迎接';
+}
+// A parked hook needs the team on the reel. Once a catch is selected,
+// keep the live landing advice in front and the rope setting in the meter.
+function reelLabel(r){
+  return r.gear===1?'短绳':r.gear===2?'长绳':'待控绳';
+}
+function onReel(r,i){return r&&(i===r.base||i===r.top)}
+function reelSeat(s,i){
+  const {box:b,reel:r}=s.mail;
+  if(r.gear&&i===b?.next_base)return '下棒底座';
+  if(r.gear&&i===b?.next_top)return '下棒上层';
+  if(r.gear)return reelLabel(r)+'✓';
+  if(i===r.base)return r.side===1?'选短绳':r.side===2?'选长绳':r.top===i?'控绳':'绳底座';
+  return s.players[i].support===r.base?'碰绳扣':'控绳';
+}
+function reelHelp(s){
+  const {box:b,reel:r}=s.mail;
+  const pad=pads[1+Math.round((r.x-55)/74)],solo=r.top===r.base;
+  const person=(r.top+1)+' 号',base=(r.base+1)+' 号';
+  const joint=solo?person+'独自':(r.base+1)+' 托 '+(r.top+1)+'，';
+  const trip=b?(b.base+1)+' 托 '+(b.top+1)+' 运包':'其他人继续送信';
+  const next=!b||b.next_base<0?'':b.next_top===b.top?'，下一棒由 '+(b.next_base+1)+' 号托':
+    '，'+(b.next_base+1)+' 托 '+(b.next_top+1)+' 接棒';
+  const hint='左边青扣放长绳，能送得更远。右边黄扣收短绳，钩子早点回来。';
+  const aim=r.side===1?'右边短扣':'左边长扣';
+  const title=(b?'空钩等绳':'发完信，先控绳')+' · '+pad;
+  const goal=joint+'在 '+pad+' 选折返点。'+trip+next+'。';
+  let detail;
+  if(!r.side)detail=joint+'在 '+pad+' 旁停稳。左边放长，右边收短。'+person+(solo?'跳起碰扣。':'从肩上跳起碰扣。');
+  else if(!solo&&s.players[r.top].support!==r.base)
+    detail=base+'先别动。'+person+'跳上 '+base+'的帽子，再跳一下碰'+aim+'。';
+  else if(!b)detail='先对准'+aim+'。等 5 号上肩再跳，空钩就能赶上首棒。也可以提前扣好。';
+  else detail=person+'现在点跳碰'+aim+'。想换一边，脱钩前还能重新选。';
+  if(!b&&helpLevel===2&&!onReel(r,s.active))detail=mailHint(s);
+  return [title,[goal,hint,detail][helpLevel]];
+}
+function parcelHelp(s){
+  const b=s.mail.box,top=(b.top+1)+' 号',base=(b.base+1)+' 号';
+  const next=(b.next_base+1)+' 号',shared=b.top===b.next_top;
+  const handoff=shared?'下一棒只换底座，'+next+'接手。':'下一棒由 '+next+'托 '+(b.next_top+1)+' 号。';
+  const pick=(title,goal,clue,detail)=>[title,[goal,clue,detail][helpLevel]];
+  if(b.mode===4)return ['大包裹送达 A！','全队送达。'];
+  if(b.gate){
+    if(b.mode===3)return ['包裹掉了','这根杆已通过。'+base+'回到包裹旁，'+top+'重新上肩。'];
+    if(b.mode===2)return ['包裹在空中',base+'跟到 '+top+'脚下接住搭档。'];
+    if(b.next_base<0)return pick('已接稳','把包裹送到 A。','看看 A 垫上的终点旗。',base+'驮稳搭档，向左送到 A。');
+    return pick('已接稳，准备交包',handoff,shared?next+'要给同一位搭档留出换肩的位置。':'下一组可以提前搭肩，在两根杆之间接货。',
+      handoff+next+'在下一根杆右侧等，'+base+'从右边靠近交包。');
   }
-  if(b.next_base<0)return base+' 号驮稳搭档，向左送到 A。';
-  const next=b.next_base+1;
-  return (b.next_top===b.top?next+' 号在左边等':(b.next_top+1)+' 号先站到 '+next+' 号肩上')+
-    '，'+base+' 号靠近 '+next+' 号交包。';
+  if(b.mode===3){
+    const rider=s.players[b.top],hat=rider.support;
+    const retry=base+'回到杆右的包裹旁，'+top+'重新跳上肩。';
+    if(rider.x<b.bar&&hat>=0&&hat!==b.base)
+      return pick('落错肩了','还是要让原来的 '+base+'接。回包裹旁重试。',
+        (hat+1)+' 号挡住了落点。可以让开，也可以等另一趟。',
+        retry+'下次先让 '+(hat+1)+' 号挪开，或者换个地方接。');
+    if(rider.x<b.bar&&hat===b.base)
+      return pick('碰到了，没接稳','底座要跑进影子再收脚。回包裹旁重试。',
+        '接人要顺着箭头跑几步，停在两道黄线之间。',
+        retry+'脱钩后顺着箭头跑，脚印进影子就松开方向键。');
+    return pick('包裹掉了','在包裹旁重新搭肩，这一棒再试一次。',
+      '脱钩后，原来的底座得顺着包裹跑几步，在影子里站稳。',
+      retry+'接人时跑进影子再收脚。');
+  }
+  const r=s.mail.reel;
+  if(r?.gear&&b.mode===1){
+    const clue=r.gear===1?'短绳早折返。先到左边迎接，接稳后再走一段。':
+      b.next_base<0?'长绳会把人送到左边。跑进影子，别冲过头。':'长绳能送得更远，下一棒别占住落点。';
+    return pick(reelLabel(r)+' · 吊钩已启动',base+'托 '+top+'。'+(b.next_base<0?'过完这杆就到 A。':handoff),
+      clue,'钩到杆右，'+top+'点跳挂钩。'+base+'从下方跟上。脱钩前还能换绳。');
+  }
+  if(!b.mode)return pick(b.leg?'轮到新底座':'把包裹送回 A',
+    b.leg?top+'换到 '+base+'肩上，继续往 A 送。':'让搭档带着包裹过杆，再把人接回肩上。',
+    b.leg?'包裹在新底座这里。看帽号，谁还要再上一次肩？':'看看两顶帽子和轨道上的吊钩。',
+    (b.leg?'换肩！':'到 F 取件。')+top+'跳上 '+base+'的肩，在包裹旁把它托起来。');
+  if(b.mode===1)return pick('带包裹上吊钩',b.next_base<0?'可以去程追接，也可以等吊钩回来再迎接。':
+    '这次由 '+base+'接住 '+top+'。'+handoff,
+    b.next_base<0?'吊钩经过包裹上方时，底座站在哪里合适？':
+    handoff+(shared?'等候时给前一棒留出接人的地方。':'提前搭肩时，看看有没有挡住落点。'),
+    (b.x>b.rail_right?base+'驮着搭档向左走到轨道下。':'')+
+    '在杆右等钩靠近，'+top+'原地按跳挂钩。'+base+'从杆下穿过。');
+  if(b.mode===6)return pick('正在够吊钩','让包裹挂上去。','看包裹能不能碰到钩尖。',
+    top+'先松开跳键。挂住后，再点跳才会脱钩。');
+  if(b.mode===5){
+    const away=b.dir<0;
+    const canLand=b.x<b.bar&&b.landing<b.bar;
+    // A nearby crew can make room or wait for a different catch. Proximity
+    // is a conversation cue, never a rule that forbids this drop.
+    if(canLand&&b.next_base>=0&&Math.abs(s.players[b.next_base].x-b.landing)<30)
+      return pick('落点旁有人',next+'就在落点旁。这里接，还是等吊钩折返？',
+        '下一棒挪一挪，或者看看吊钩折返时的落点。',
+        next+'让出落点，或等下一趟。'+top+'确认后点跳脱钩，'+base+'跑进影子收脚。');
+    return pick(away?'吊钩向左 · 去程':'吊钩向右 · 回程',
+      canLand?'上层再点跳就会脱钩。商量好在哪儿接，底座跑进影子收脚。':'等包裹和影子都过杆。来不及就等吊钩折返。',
+      '虚线指向落点。'+(away?'追不上可以等它回来。':'折返后包裹也会往回飘。')+'跑进影子记得收脚。',
+      !canLand?'等包裹和落点都到杆左。'+top+'再点跳脱钩，'+base+'跑进影子就收脚。':
+      top+'确认落点再点跳脱钩。'+base+(away?'向左追接':'向右迎接')+'，跑进影子就松开方向键。');
+  }
+  if(b.mode===7)return pick('落肩了，还没接稳','一起在影子里站稳。','留意脚印，别滑出影子。',
+    base+'和 '+top+'都松开方向键，在影子里站稳再出发。');
+  const side=b.swing<0?'左':'右';
+  return pick('已脱钩，还没接稳',hookTrip(b)+'，让 '+base+'跑进影子再收脚。',
+    '跟着包裹连跑几步，进了影子就收脚，别来回晃。',
+    base+'向'+side+'连跑，脚印进影子就松手，别反向跑。');
+}
+// Routes are mirrored. Index by the letter, so the right-hand team
+// sends blue to the middle but catches RED on its way out.
+function crossSide(m,k){
+  const [start,via,center]=k?[6,5,4]:[1,2,3];
+  const [base,top,mid]=[start,via,center].map(p=>m.owners[p-1]);
+  return {start,via,center,base,top,mid,color:k?'蓝信':'红信'};
+}
+function crossReady(m,k){
+  return m.pos[k]===(k?4:3)&&!m.flight[k];
+}
+function crossLabel(m){
+  return m.high===1?'红高 · 蓝低':m.high===2?'蓝高 · 红低':
+    crossReady(m,0)&&crossReady(m,1)?'选哪封飞？':'两头对寄';
+}
+function crossSeat(s,i){
+  const m=s.mail,p=s.players[i],compact=s.count<6;
+  if(m.soft&(1<<i))return '轻弹';
+  if(m.launched&(1<<i))return '弹射中';
+  if(!p.floor)return p.vy<0?'起跳':'下落';
+  // In a five-person crew the extra jumper can raise either end's net.
+  if(s.count===5&&i===2){
+    if(m.high&&m.pos[m.high-1]===m.end[m.high-1])return p.support>=0?'下肩':'已接稳';
+    if(m.high&&m.pos[m.high-1]===7)return p.support>=0?'下肩':'已投递';
+    if(m.high&&p.support>=0&&m.owners[m.end[m.high-1]-1]!==p.support)return '换边';
+    if(m.high_net)return '高网齐';
+    return p.support>=0?'架高网':'帮接信';
+  }
+  for(let k=0;k<2;k++){
+    const {start,base,top,mid,center,via}=crossSide(m,k);
+    if(i===mid&&(!compact||m.high||crossReady(m,k))){
+      if(!m.high){
+        if(!crossReady(m,k))return m.net[i]===m.net_ticks?'已张网':'接'+(k?'蓝':'红')+'信';
+        if(p.support>=0)return '已上肩';
+        if(s.players.some(q=>q.support===i))return m.net[i]===m.net_ticks?'已蓄满':'托搭档';
+        if(m.pad[i]!==center)return '去 '+pads[center];
+        return (k?'蓝':'红')+'信到';
+      }
+      return m.pos[k]===center?(m.flight[k]?'已发出':m.high===k+1?'补发':'传低信'):'已交棒';
+    }
+    if(i!==base&&i!==top)continue;
+    if(!(m.seals&(1<<(start-1)))){
+      if(i===top)return p.support===base?'已上肩':'乘客';
+      return m.net[i]===m.net_ticks?'已蓄满':'底座';
+    }
+    if(!m.high&&!crossReady(m,k)&&(i===top||m.pos[k]===start))
+      return m.net[i]===m.net_ticks?'已张网':i===top?'转送':'发信';
+    const other=1-k;
+    if(m.pos[other]===7)return '已投递';
+    if(m.pos[other]===start)return i===base?'投箱':p.support>=0?'下肩':'已接稳';
+    if(m.high===k+1){
+      if(s.count===4&&(p.x<=36||p.x>=444))return '回 '+pads[start];
+      if(s.players[s.count===5?2:top].support===base)return '分开站';
+    }
+    if(!m.high&&crossReady(m,other)&&s.players[mid].support===crossSide(m,other).mid)
+      return !compact&&s.players[top].support===base?'分开站':m.net[i]===m.net_ticks?'已张网':'接低信';
+    if(m.high_net&(1<<other))return '高网齐';
+    if(m.high===other+1||(!compact&&!m.high&&s.players[top].support===base))
+      return i===base?'架高网':'搭肩';
+    if(!m.high)return '选接法';
+    if(m.pos[other]===via&&i===top)return '转送';
+    return m.net[i]===m.net_ticks?'已张网':i===base&&!compact?'接力':'接低信';
+  }
+}
+function crossHelp(s){
+  const m=s.mail,red=crossSide(m,0),blue=crossSide(m,1);
+  const shelf=s.count===4,helper=s.count===5,compact=shelf||helper;
+  const pick=(title,goal,clue,full)=>[title,[goal,clue,full][helpLevel]];
+  const highNet=k=>!!(m.high_net&(1<<k));
+  const spring=({base,top,start})=>(base+1)+' 托 '+(top+1)+'，'+pads[start]+' 蓄满再松手';
+  const prepare=({start,top,base})=>{
+    if(shelf)return (base+1)+' 号贴最'+(start===1?'左':'右')+'的高台张网';
+    const rider=helper?2:top;
+    return (s.players[rider].support===base?'保持搭肩':(rider+1)+' 号跳上 '+(base+1)+' 号肩膀')+'，'+(base+1)+' 号张满网';
+  };
+  const ground=compact?'另一边在普通邮垫接':'另一边分开接力';
+  const setup=shelf?'外沿架高网':helper?'3 号选一边搭肩':'接高信的一边搭肩';
+  if(m.soft)return pick('轻弹回肩','信还在原处，可以再试。','看看弹簧有没有蓄满。','先别下肩，底座按住跳键，等蓄满再松手。');
+  if(!m.high){
+    const first=!(m.seals&1),last=!(m.seals&32);
+    if(first||last){
+      const both=first&&last,side=first?red:blue;
+      return pick(both?'两头同时寄信':pads[side.start]+' 边还差一盏灯',
+        '两边各点亮一盏灯，把红信和蓝信送到中间。',
+        '看看两端的弹簧。哪边先亮，哪边就能先送。',
+        (both?spring(red)+'。'+spring(blue):spring(side))+'。'+(compact?'弹起后落回原垫。':'中间两人各自张网。'));
+    }
+    if(!crossReady(m,0)||!crossReady(m,1)){
+      const route=k=>{
+        if(crossReady(m,k))return pads[k?4:3]+' 已接到';
+        const {color}=k?blue:red;
+        return color+' '+pads[m.pos[k]]+' → '+pads[m.dest[k]];
+      };
+      const advance=compact&&(m.pos[0]===2||m.pos[1]===5);
+      return pick('两封信往中间送','让红信到 C，蓝信到 D。先送完的队友可以准备接回信。',
+        advance?'中间的空垫能先存信。送出后人再跟过去。':'发信人和接手人都得张网。'+setup+'，准备接回信。',
+        route(0)+'，'+route(1)+'。'+(advance?'B、E 接到信，张满网松手，再跟去 C、D。':'两垫都张满网，上家松开跳键。'));
+    }
+    const heldBy=(a,b)=>s.players[a.mid].support===b.mid||m.launched&(1<<a.mid);
+    const chosen=heldBy(red,blue)?0:heldBy(blue,red)?1:-1;
+    const ready=highNet(0)?0:highNet(1)?1:-1;
+    const k=chosen<0?ready:chosen;
+    if(highNet(0)&&highNet(1))return pick('两边都是高网','还要一边准备接地面的信。','看中间谁在上面，他的信走高处。',
+      shelf?'红信飞就让左边回 A，蓝信飞就让右边回 F。':'红信飞就让左边分开站 A、B，蓝信飞就让右边分开站 E、F。');
+    if(k<0)return pick('让哪封信飞？','中间选一封飞。'+setup+'，'+ground+'。','中间谁在上面，谁的信就飞。看看哪边想接高信。',
+      (red.mid+1)+' 骑 '+(blue.mid+1)+'，红信飞向 F。反过来蓝信飞向 A。'+setup+(shelf?'。':'，底下张网。'));
+    const end=k?red:blue,high=k?blue:red;
+    if(chosen>=0&&ready>=0&&chosen!==ready)return pick('高网在另一边','中间换个乘客，或让两边交换接法。',
+      '乘客的信会飞向对面，现在高网却在他身后。','让 '+(end.mid+1)+' 号上肩，或改在 '+pads[end.start]+' 架高网。');
+    const launch=(high.mid+1)+' 骑 '+(end.mid+1)+'，'+pads[end.center]+' 蓄满后松手';
+    return pick(chosen<0?pads[end.start]+' 高网已好':high.color+'准备起飞',
+      high.color+'飞到 '+pads[end.start]+'，'+end.color+'走地面。两边都准备好了吗？',
+      '看看中间的乘客，再看看对面的高网。两边对得上吗？',
+      (highNet(k)?'高网已好':prepare(end))+'。'+launch+'。');
+  }
+  const k=m.high-1,high=k?blue:red,end=k?red:blue,other=1-k;
+  if(m.pos[k]===high.center){
+    const flying=m.flight[k]>0;
+    return pick(flying?high.color+'飞向 '+pads[end.start]:high.color+'待补发',
+      flying?'接住高信，另一边继续地面接力。':'只要重发高信，地面那封照常送。',
+      '高网要保持到信落稳。'+ground+'。',prepare(end)+'。'+
+      (flying?'等接稳再松手投箱。':(high.mid+1)+' 号在 '+pads[high.center]+' 张满网再松手补发。'));
+  }
+  const from=m.pos[other],dest=m.dest[other];
+  if(from!==7&&from!==m.end[other])return pick(end.color+'走地面',
+    '把低处的信传到邮筒。高信接稳就可以投箱。',
+    (compact?'接低信的人要单独站在普通邮垫上。':'接地面信的两人分开站。')+'网张好了，传信人再松手。',
+    (compact?'接信人单独站回普通邮垫。':'')+pads[from]+' 和 '+pads[dest]+' 一起张满网，'+(m.owners[from-1]+1)+' 号松手发信。'+
+      (m.pos[k]===7?'高信已投妥。':pads[end.start]+' 处松手投箱。'));
+  const at=[0,1].filter(i=>m.pos[i]!==7).map(i=>pads[m.end[i]]).join('、');
+  return pick('投进对面的邮筒','两封都要投箱。'+(shelf?'投完回到普通邮垫。':'接高信的人可以下肩了。'),
+    '最后的邮垫就在邮筒下，看看网里的信。',at+' 处张满网后松手投箱，全员各站一垫。');
+}
+function trioPass(m){
+  return m?.skip!==undefined&&(m.pos[0]===1||m.pos[0]===3);
+}
+function trioHelp(m){
+  const from=m.pos[0],near=pads[from+1],far=pads[from+2];
+  const direct=m.dest[0]===from+2;
+  const label=pads[from]+' → '+pads[m.dest[0]];
+  if(m.flight[0])return [label+' · 在途','信已出手，接下一棒的人可以补位。'];
+  return [direct?label+' · 直送':'先接还是隔垫接？',[
+    '可以先交给 '+near+'，也能让 '+far+' 直接接。',
+    '两张网都张满时，近处的网先接到信。',
+    direct?near+' 保持收网。'+pads[from]+' 垫张满网再松手，直送 '+far+'。':
+      near+' 垫张网可近接。想直送就让 '+near+' 收网、'+far+' 张满网，再从 '+pads[from]+' 发信。'
+  ][helpLevel]];
 }
 function mailStatus(s,i){
   const m=s.mail;
+  if(m.cross&&!s.unlocked)return crossSeat(s,i);
+  if(trioPass(m)&&m.owners[m.pos[0]+1]===i)
+    return m.net[i]===m.net_ticks&&m.pad[i]===m.pos[0]+2?'远网齐':'远端';
+  if(onReel(m.reel,i))return reelSeat(s,i);
+  if(m.bounce&&(m.owners[2]===i||m.owners[3]===i))return '抢救急件';
+  if(m.rescuer===i+1&&m.round===1)return '已救回';
   if(m.box){
     const b=m.box;
     if(b.mode===4)return '已送达';
-    if(i===b.top)return b.mode===2?'越杆中':b.mode===1?'抱紧包裹':'跳上肩';
+    if(i===b.next_base)return '下棒底座';
+    if(i===b.next_top&&i!==b.top)return '下棒上层';
+    if(b.hook&&!b.gate){
+      if(b.mode===7&&(i===b.top||i===b.base))return '收脚';
+      if(i===b.top)return b.mode===5?'已挂钩':b.mode===6?'够吊钩':b.mode===2?'已脱钩':b.mode===1?'抱包裹':'上层';
+      if(i===b.base&&(b.mode===5||b.mode===6))return '选落点';
+      if(i===b.base&&b.mode===2)return b.run>=b.run_need?'接应中':b.swing<0?'向左追':'向右迎';
+    }
+    if(helpLevel<2)return i===b.top?(b.mode===2?'空中':'上层'):i===b.base?'底座':'接应';
+    if(i===b.top)return b.mode===2?'空中':b.mode===1?'抱紧包裹':'跳上肩';
     if(i===b.base)return b.mode===2?'去接人':b.mode===1?'稳住底座':'托住搭档';
-    return (i===b.next_top||i===b.next_base)?'准备接包':'接应';
+    return '接应';
   }
   if(m.swap===1){
     const pad=m.targets[i];
     return m.pad[i]===pad?pads[pad]+' 已就位':'去 '+pads[pad]+' 垫';
   }
   if(m.launched&(1<<i))return '弹射中';
+  if(m.spring&&m.owners[m.spring]===i&&s.players[i].support===m.owners[m.spring-1])return m.recoil?'轻弹':'已上肩';
   if(m.spring&&m.owners[m.spring-1]===i&&m.net[i])return m.net[i]===m.net_ticks?'蓄满了':'蓄力中';
   if(m.net[i]===m.net_ticks)return '已张网';
   if(m.net[i])return '张网中';
   if(m.pad[i])return pads[m.pad[i]]+' 垫';
   return '补位中';
 }
+function springHelp(s){
+  const m=s.mail,p=m.spring,a=m.owners[p-1],b=m.owners[p],base=(a+1)+' 号',top=(b+1)+' 号';
+  const ready=m.pad[a]===p, seated=ready&&s.players[b].support===a, full=m.net[a]===m.net_ticks;
+  const title=pads[p]+' 垫 · '+(seated?'已坐稳':m.launched?'弹射中':'还没坐稳');
+  if(m.recoil&&seated&&!m.net[a])return [pads[p]+' 垫 · 轻弹回肩','没蓄满，'+top+' 还在 '+base+' 肩上。信还在原处。'];
+  if(m.launched)return [title,helpLevel===2&&p!==3?top+' 在空中松开方向，瞄准开关。':'看帽子能不能碰到开关。'];
+  if(p===5&&(m.skip&2)&&!seated&&s.players[b].x<s.players[a].x-20){
+    const riding=s.players[b].support===0;
+    return [riding?'从 D 换肩到 E':'D 可以接人',[
+      '信已经到了 E。没接信的队友可以托人过去。',
+      '从 D 借肩，能少绕一趟 F。',
+      riding?'1 号往 E 靠，3 号向右跳到 2 号的帽子上。':'3 号先向右跳上 D 垫 1 号的帽子，再由他托向 E。'
+    ][helpLevel]];
+  }
+  if(p===3)return [title,base+' 托 '+top+'。'+(!ready?'底座还没站定。':!seated?'肩上还缺人。':full?'弹簧已蓄满。':'弹簧还没蓄满。')+
+    (trioPass(m)?'远端可以先到 E 架网。':'')];
+  if(p===1&&trioPass(m)&&helpLevel<2)return [title,helpLevel?'点亮开关后，远端的网也能接到信。':'搭肩点灯，第三人可以先到 C 张网。'];
+  if(helpLevel<2)return [title,p===5?(helpLevel?'弹起后，谁到 F 垫接信？':'点亮最后一个开关，落回 F 垫接信。'):
+    helpLevel?'肩上有人、弹簧蓄满，两个条件都齐了吗？':'借搭档的肩膀，点亮第一个开关。'];
+  if(!ready)return [title,base+' 先到 '+pads[p]+' 垫站稳，准备弹起 '+top+'。'];
+  if(!seated)return [title,top+' 按方向和跳，落在 '+base+' 头上。'+base+' 站定按住跳蓄力。'];
+  return [title,full?base+' 现在松手！'+top+' 松开方向，飞向开关。':base+' 按住跳，蓄满后松手弹起 '+top+'。'];
+}
 function mailHint(s){
   const m=s.mail;
-  if(m.box)return boxHint(s);
-  if(s.unlocked)return '邮戳已盖齐，每人选一个方格站稳。';
-  if(m.launched)return m.spring?'空中松开方向，瞄准高处开关。':'开关亮了！落回邮垫，再一起张网传信。';
-  if(m.spring){
-    const a=m.owners[m.spring-1], b=m.owners[m.spring], base=a+1, top=b+1;
-    if(m.pad[a]!==m.spring)return base+' 号先到 '+pads[m.spring]+' 垫站稳，准备弹起 '+top+' 号。';
-    if(s.players[b].support!==a)return base+' 号站定按住跳蓄力，'+top+' 号按方向和跳，落在 '+base+' 号头上。';
-    return m.net[a]===m.net_ticks?base+' 号现在松手！'+top+' 号松开方向，飞向开关。':
-      base+' 号站稳按住跳，蓄满后松手弹起 '+top+' 号。';
-  }
-  if(m.swap===1){
-    const left=m.targets.map((p,i)=>m.pad[i]===p?'':(i+1)+'→'+pads[p]).filter(Boolean);
-    const side=m.round===2?'右':'左';
-    return left.join('、')+'。'+side+'边先跳，另一人从下面走。';
-  }
+  if(m.box)return parcelHelp(s).join(' · ');
+  if(s.unlocked)return s.mail.cross&&s.count===4?'离开外沿高台，各自回到一个普通方格站稳。':'邮戳已盖齐，每人选一个方格站稳。';
+  if(m.spring)return springHelp(s).join(' · ');
+  if(m.launched)return '开关亮了！落回邮垫，再一起张网传信。';
+  if(m.swap===1)return exchangeHint(m);
   if(s.level===5&&!m.armed&&m.pos.every((p,i)=>p===m.start[i])&&!m.flight.some(Boolean)){
     const groups=m.end.map((end,i)=>end?pads.slice(m.start[i],end+1).split('').join('→'):'').filter(Boolean);
     return groups.join('、')+'。各组按住跳键张网，箭头变绿后由上家松手。';
@@ -624,7 +1392,7 @@ function mailHint(s){
  <div class="switch" id="counts" aria-label="选择人数"></div>
  <div class="row"><span id="active">操控 1 号</span><span id="forecast" hidden></span><small><kbd>Tab</kbd> 换人　或按数字键</small></div>
  <div class="switch" id="seats" aria-label="选择角色"></div>
- <div class="hint" aria-live="polite"><div><b id="task">跳过两道水沟</b><button id="guide" aria-pressed="true">隐藏提示</button></div><p id="tip">按住 D 向右跑，在第一道沟前按空格跳。</p></div>
+ <div class="hint" aria-live="polite"><div><b id="task">跳过两道沟</b></div><p id="tip">每个人都要亲自点响风铃。</p></div>
  </aside>
 </div>
 <footer><span><b>单人试玩</b>　<span id="first">A / D 移动，空格跳。点击小人换人。</span></span><span id="second"><b>同键盘协作</b>　J / L 移动，I 跳跃</span></footer>
@@ -646,8 +1414,7 @@ const controls = mountPad($('.screen'),'',{1:'A / ←',2:'D / →',4:'空格 / W
   else touches.delete(source);
   pushKeys();
 });
-mountLayout($('.game'),stopMoving);
-const countBits = value => (value>>>0).toString(2).split('1').length-1;
+const panel=canvas.parentElement, fingers=new Map();
 const has = (mask,i) => !!(mask & (1<<i));
 const seatMask = (i,mask) => 32+8*i+mask;
 const order = {KeyA:1,ArrowLeft:1,KeyD:2,ArrowRight:2,KeyW:4,Space:4,ArrowUp:4};
@@ -655,12 +1422,12 @@ const buddy = {KeyJ:1,KeyL:2,KeyI:4};
 // Keep the existing right keys. Each extra column also has jump above and left below.
 const pushKeysBySeat=['KeyD','KeyL','KeyF','KeyG','KeyH','KeyK'];
 const extraKeys=[['KeyV','KeyF','KeyT'],['KeyB','KeyG','KeyY'],['KeyN','KeyH','KeyU'],['KeyM','KeyK','KeyO']];
-function manualPushKey(key){
-  return !!state?.factory && !state.factory.practice &&
+function manualTeamKey(key){
+  return !!state && !(state.mine||state.factory)?.practice &&
     extraKeys.some((row,i)=>i+2<count&&row.includes(key));
 }
 function pushNames(n){return pushKeysBySeat.slice(0,n).map(k=>k.slice(-1)).join('、')}
-let state=null, active=0, count=2, sending=Promise.resolve(), pending=0, revision=0, guide=true;
+let state=null, active=0, count=2, sending=Promise.resolve(), pending=0, revision=0;
 function label(node,text){ if(node.textContent!==text) node.textContent=text }
 // Brief non-musical feedback on changes reported by the Host. The browser
 // audio context is only unlocked by interaction with the game.
@@ -672,13 +1439,17 @@ function unlockAudio(){
 }
 window.addEventListener('pointerdown',unlockAudio);
 window.addEventListener('keydown',unlockAudio);
-$('#audio').onclick=()=>{
-  audible=!audible;
+function setAudio(on){
+  audible=on;
   $('#audio').setAttribute('aria-pressed',String(audible));
   $('#audio').title=audible?'关闭音效':'开启音效';
   $('#waves').setAttribute('d',audible?'M17 8q3 4 0 8m3-11q5 7 0 14':'M17 9l6 6m0-6-6 6');
   if(audible)unlockAudio();
   else if(audio)audio.suspend().catch(()=>{});
+}
+$('#audio').onclick=()=>{
+  setAudio(!audible);
+  if(state?.ui)send([168]);
 };
 function tone(start,end,length,volume,delay=0){
   const now=audio.currentTime+delay;
@@ -694,7 +1465,14 @@ function tone(start,end,length,volume,delay=0){
 function effects(s){
   if(!audible||audio?.state!=='running'||!state||state.level!==s.level||
      state.count!==s.count||s.tick<state.tick||state.phase!=='playing')return;
-  if(s.factory&&(s.factory.phase!==state.factory.phase||s.factory.stage!==state.factory.stage)){
+  if(s.factory?.tension&&!state.factory?.tension){
+    tone(440,115,.34,.068);tone(300,95,.24,.05,.22);
+  }else if(s.factory?.rescue&&!state.factory?.rescue){
+    tone(780,230,.07,.06);tone(1140,420,.11,.055,.07);
+  }else if(s.level===15&&s.factory.stage===4&&s.factory.flap===s.factory.open_ticks&&
+           state.factory?.flap!==s.factory.flap){
+    tone(190,340,.18,.045);
+  }else if(s.factory&&(s.factory.phase!==state.factory.phase||s.factory.stage!==state.factory.stage)){
     tone(480,185,.15,.06);tone(980,550,.09,.035,.09);
   }else if(s.factory&&((s.factory.buttons&~state.factory.buttons)||(s.factory.held&~state.factory.held))){
     tone(570,1150,.12,.05);
@@ -707,6 +1485,23 @@ function effects(s){
     tone(350,98,.25,.07);tone(610,205,.12,.035,.06);
   }else if(s.falling&&!state.falling){
     tone(250,65,.24,.064);
+  }else if(s.level===3&&s.meadow.hook&&!state.meadow.hook){
+    const pitch=s.meadow.hook===1?820:1220;
+    tone(pitch,pitch,.45,.06);tone(pitch*2.43,pitch*2.43,.12,.025);
+  }else if(s.level===4&&s.meadow.stage===2&&s.meadow.phase!==state.meadow.phase&&
+           (s.meadow.phase===1||s.meadow.phase===2)){
+    if(s.meadow.phase===1)tone(380,1080,.24,.042);
+    else tone(640,205,.28,.04);
+  }else if(s.meadow?.fork&&s.charge>state.charge){
+    tone(265,105,.09,.07);tone(195,760,.13,.04,.04);
+  }else if((s.mail?.rescuer&&!state.mail.rescuer)||
+           (s.level===3&&s.meadow.stage===2&&state.meadow.stage===2&&
+             (s.meadow.hook===1?(s.plate&~state.plate):s.meadow.phase===3&&state.meadow.phase===2))){
+    tone(1380,360,.045,.055);tone(680,180,.08,.06,.045);
+  }else if(s.mail?.bounce&&!state.mail.bounce){
+    tone(220,910,.16,.054);
+  }else if(state.mail?.bounce&&!s.mail.bounce){
+    tone(470,145,.18,.05);
   }else if(s.phase==='won'||(s.lift&&!state.lift)){
     tone(1780,482,.09,.054);tone(740,225,.16,.085,.075);
   }else if(s.players.some((p,i)=>p.vy<0&&state.players[i].vy>=0)){
@@ -718,6 +1513,7 @@ function effects(s){
 let mustRelease=false;
 function offline(){
   mustRelease=true;
+  fingers.clear();
   release();
   for(const button of controls)button.disabled=true;
   $('#overlay').classList.remove('retry');
@@ -726,7 +1522,8 @@ function offline(){
 }
 function send(codes){
   ++pending; ++revision;
-  const body=JSON.stringify({actions:codes.map(code=>({code}))});
+  // A Host input replaces the whole contact list, even for keyboard commands.
+  const body=JSON.stringify({actions:codes.map(code=>({code})),pointers:[...fingers.values()]});
   sending=sending.then(async()=>{
     const response=await fetch('/api/v1/input',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
     if(!response.ok)throw Error('Input failed');
@@ -738,6 +1535,7 @@ function release(saveNets=false){
     for(const key of keys.keys()){
       if(order[key]===4)held.add(active);
       if(buddy[key]===4)held.add((active+1)%count);
+      for(let i=2;i<count;i++)if(key===extraKeys[i-2][2])held.add((active+i)%count);
     }
     if([...touches.values()].includes(4))held.add(active);
     const m=state.mail;
@@ -754,6 +1552,7 @@ function release(saveNets=false){
   });
 }
 function restart(action,n=count){
+  cancelFingers();
   release(); active=0; count=n;
   send([action]);
 }
@@ -764,12 +1563,21 @@ function advance(){
   else restart(85);
 }
 function togglePause(){
-  if(state && !state.retry && state.phase!=='won')send([...release(),3]);
+  if(state && !state.retry && state.phase!=='won'){
+    cancelFingers();
+    send([...release(),3]);
+  }
 }
 function select(i){
   if(state?.retry||i<0||i>=count||i===active||state?.phase==='won')return;
-  const inputs=release(!!state?.mail);
+  const inputs=release(!!state?.mail&&!state.mail.returning&&!state.unlocked);
   active=i; send([...inputs,20+i]);
+}
+function showPressed(){
+  let mask=clipped.has(active)?4:0;
+  for(const code of keys.keys())mask|=order[code]||0;
+  for(const bit of touches.values())mask|=bit;
+  paintPad(controls,touches,mask,fingers);
 }
 function pushKeys(){
   if(mustRelease||state?.phase!=='playing'||state.retry){release();return}
@@ -777,19 +1585,21 @@ function pushKeys(){
   for(const code of keys.keys()){
     a|=order[code]||0; b|=buddy[code]||0;
   }
-  for(const v of touches.values())a|=v;
+  for(const [source,v] of touches)if(!state.ui||typeof source!=='number')a|=v;
   const second=(active+1)%count;
   if(a)clipped.delete(active);
   if(b)clipped.delete(second);
   if(clipped.has(active))a=4;
   if(clipped.has(second))b=4;
-  for(const el of controls)el.classList.toggle('down',!!(a & Number(el.dataset.bit)));
+  showPressed();
   const inputs=[seatMask(active,a)];
   if(!(state.mine||state.factory)?.practice){
     inputs.push(seatMask(second,b));
-    if(state.factory)for(let i=2;i<count;i++){
+    for(let i=2;i<count;i++){
+      const seat=(active+i)%count;
       const mask=extraKeys[i-2].reduce((value,key,j)=>keys.has(key)?value|(1<<j):value,0);
-      inputs.push(seatMask((active+i)%count,mask));
+      if(mask)clipped.delete(seat);
+      inputs.push(seatMask(seat,clipped.has(seat)?4:mask));
     }
   }
   send(inputs);
@@ -821,14 +1631,12 @@ $('#reset').onclick=()=>restart(4);
 $('#practice').onclick=()=>restart(currentStage(state)[(state.mine||state.factory).practice?'code':'practice']);
 $('#speed').onclick=()=>{if(state?.mine?.practice)send([152])};
 $('#next').onclick=advance;
-$('#guide').onclick=()=>{
-  guide=!guide;
-  $('#guide').setAttribute('aria-pressed',String(guide));
-  label($('#guide'),guide?'隐藏提示':'显示提示');
-  if(state)show(state);
-};
+mountHelp($('.hint>div'),()=>{
+  send([[161,165,162][helpLevel]]);
+  if(state)show(state.ui?{...state,ui:{...state.ui,tier:helpLevel}}:state);
+});
 canvas.onclick=e=>{
-  if(!state||state.mine?.rotating)return;
+  if(!state||state.ui||state.mine?.rotating)return;
   const rect=canvas.getBoundingClientRect();
   const x=(e.clientX-rect.left)*480/rect.width+state.camera;
   const y=(e.clientY-rect.top)*480/rect.height+(state.factory?.camera_y||0);
@@ -847,17 +1655,68 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat)advance();
     return;
   }
-  if(!(order[k]||buddy[k]||manualPushKey(k)||/^(Digit|Numpad)[1-6]$/.test(k)||['Tab','KeyR','KeyP','Escape'].includes(k)))return;
+  if(!(order[k]||buddy[k]||manualTeamKey(k)||/^(Digit|Numpad)[1-6]$/.test(k)||['Tab','KeyR','KeyP','Escape'].includes(k)))return;
   e.preventDefault();
   if(e.repeat)return;
   if(k==='KeyR')restart(4);
   else if(k==='KeyP'||k==='Escape')togglePause();
   else if(k==='Tab')select((active+(e.shiftKey?-1:1)+count)%count);
-  else if(order[k]||buddy[k]||manualPushKey(k)){keys.set(k,true);pushKeys()}
+  else if(order[k]||buddy[k]||manualTeamKey(k)){keys.set(k,true);pushKeys()}
   else select(Number(k.slice(-1))-1);
 });
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))pushKeys()});
-function stopMoving(){if(keys.size||touches.size||clipped.size)send(release())}
+function cancelFingers(){
+  if(!fingers.size)return false;
+  // Invalidate pending menu taps before the Host sends implicit pointer-ups.
+  send([164]);
+  fingers.clear();
+  return true;
+}
+function stopMoving(){
+  if(cancelFingers()||keys.size||touches.size||clipped.size||state?.ui?.kept)send(release());
+}
+function canvasPoint(e){
+  const b=canvas.getBoundingClientRect();
+  return {track:e.pointerId,x:Math.floor((e.clientX-b.x)*480/b.width),
+    y:Math.floor((e.clientY-b.y)*480/b.height),pressed:true};
+}
+function nativeTouch(e){
+  if(!state?.ui||mustRelease||e.target.closest('.notice'))return;
+  e.preventDefault();
+  e.stopPropagation();
+  const id=e.pointerId;
+  if(e.type==='pointerdown'){
+    if(e.button!==0||fingers.size>=2||fingers.has(id))return;
+    panel.setPointerCapture(id);
+    fingers.set(id,canvasPoint(e));
+    const btn=e.target.closest('[data-bit]');
+    // Mirror the press for accessibility and feedback without sending a
+    // second key action. The native module owns the actual contact masks.
+    if(btn&&!btn.disabled){
+      const bit=Number(btn.dataset.bit);
+      if(bit===4||![...touches.values()].some(value=>value&3)){
+        touches.set(id,bit);
+        showPressed();
+      }
+    }
+    send([]);
+    return;
+  }
+  if(!fingers.has(id))return;
+  if(e.type==='pointercancel'||e.type==='lostpointercapture'){stopMoving();return}
+  const point=canvasPoint(e), prev=fingers.get(id);
+  if(!touches.has(id)&&(point.x!==prev.x||point.y!==prev.y)){
+    fingers.set(id,point);
+    send([]);
+  }
+  if(e.type==='pointermove')return;
+  fingers.delete(id);
+  if(touches.delete(id))showPressed();
+  send([]);
+}
+for(const kind of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
+  panel.addEventListener(kind,nativeTouch,{capture:true,passive:false});
+panel.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('blur',stopMoving);
 window.addEventListener('pagehide',stopMoving);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMoving()});
@@ -909,8 +1768,8 @@ function streamAdvice(s){
   if(p.floor===SHOULDER)return ['这次要自己跳','从帽子上下来。每个人都要自己从岸边起跳，在对岸落地。'];
   if(p.floor===AIR)return ['往右跳过'+(first?'窄沟':'宽沟'),'按住向右，落到对岸再停。'];
   if(p.x>(first?265:595))return ['回去补一次起跳','自己从沟的左岸起跳，稳稳落到对面。被队友驮过去不算哦。'];
-  if(p.x>=start&&p.x<=end)return [first?'现在跳！':'跳过去，点亮风铃！','向右别松，点一下中间的跳键或按空格。过了水面再松手。'];
-  return first?['第一跳，跨过窄沟','按住右下角的 →，快到岸边时用另一指点中间的 ↑。也可以按 D 和空格。']:
+  if(p.x>=start&&p.x<=end)return [first?'现在跳！':'跳过去，点亮风铃！','向右别松，点左上角或右上角的 ↑，也可以按空格。过了水面再松手。'];
+  return first?['第一跳，跨过窄沟','按住右下角的 →，到岸边用另一指点左上角的 ↑。右上角也能跳。键盘用 D 和空格。']:
     ['第二跳，跑上短坡','向右跑上斜坡，靠近坡顶再起跳。跳过第二道沟，点亮自己的风铃。'];
 }
 function wallAdvice(s){
@@ -925,7 +1784,7 @@ function wallAdvice(s){
   if(s.lift||s.charge||countBits(s.plate)>=n-1)return ['灯亮齐了，停一下','松开方向键，让大家在长板上站稳。矮阶升起来就能接最后一人。'];
   const top=foremost(s,p=>p.floor===LAND,-1);
   if(top>=0&&team[top].x<421-30*(countBits(s.plate)-1)&&team[top].x<438){
-    return ['先给后面的人让位置',direct(s,top,'沿长板走到右边尽头，松开 D 站稳。每人点亮一盏灯。')];
+    return ['先给后面的人让位置',direct(s,top,'沿长板往右走，松开 D 站稳。墙脚的帽子一空，下一位就能跳。')];
   }
   const base=team.findIndex((_,i)=>has(s.bases,i));
   if(base<0){
@@ -957,7 +1816,8 @@ function bridgeAdvice(s){
   const near=countBits(s.plate), far=countBits(s.far);
   const rider=foremost(s,(p,i)=>p.floor===SHOULDER&&has(s.plate,i)&&!team.some(o=>o.support===i));
   if(!high && !s.unlocked && far>=away){
-    return ['右板已撑桥','右板上的队友松开方向键，站稳后出口就会打开。左岸的队友可以过桥了。'];
+    if(near<need)return ['右板已撑桥，左板缺人','留 '+away+' 人守右板，再让 '+(need-near)+' 人回左板。两岸都要站稳。'];
+    return ['两岸站稳','所有人松开方向键，等桥下亮勾再走。'];
   }
   if(s.unlocked){
     const left=foremost(s,p=>p.x<336);
@@ -996,7 +1856,7 @@ function bridgeAdvice(s){
   const mover=line.find((i,j)=>team[i].x<112+30*(need-j));
   if(!high && team.filter(p=>p.x>=336).length>=away){
     const next=foremost(s,(p,i)=>p.x>=336&&!has(s.far,i));
-    return ['右板再站 '+(away-far)+' 人',direct(s,next,'站到右边的木板上。右板满勾就能撑桥，左边不用补人。')];
+    return ['右板再站 '+(away-far)+' 人',direct(s,next,'站到右板上。右板能撑桥，两岸同时站稳才开门。')];
   }
   if(near<need){
     return ['左板要站 '+need+' 人',direct(s,mover??back,'走到左板上就松开 D，等队友靠紧。桥还没伸出来，走过岸边会落水。')];
@@ -1015,6 +1875,23 @@ function bridgeAdvice(s){
   }
   if(!high&&rider>=0)return ['让乘客先过桥',direct(s,rider,'从队友头顶向右走到对岸。下面的人先别动，离板会把乘客一起带走。')];
   return [high?'下组过桥压右板':'最前面的人过桥',direct(s,crowd,'按住 D 走到右板尽头停稳。'+(high?'高台上的人先等一等。':'后面的人跟上补空位。'))];
+}
+function gapReport(s){
+  const f=s.factory;
+  return '上层越过首道断轨 '+countBits(f.cleared)+'/'+(s.count-countBits(f.team))+' 人。';
+}
+function waitingBelow(s){
+  const seats=s.players.flatMap((_,i)=>has(s.factory.waiting,i)?[i+1]:[]);
+  return '楼下还有 '+seats.join('、')+' 号';
+}
+function liftWarning(s){
+  const f=s.factory, guards=Math.floor(s.count/2);
+  if(f.flags&1)return ['守闸失压，梯底打开！',(f.stage===5?'楼上':'楼下')+'的守闸人快踩回黄板，等队友出梯再走。'];
+  if(f.stage===4)return countBits(f.held)<s.count-guards?
+    ['空梯又往上走了','楼上的黄板缺人，空梯还没送到底。']:
+    [f.waiting?waitingBelow(s):'接应楼下的队友','空梯正在下行，楼上继续踩住黄板。'];
+  if(f.travel&&(f.stage===3||f.stage===5)&&countBits(f.done)<(f.stage===3?s.count-guards:guards))
+    return ['载重不足，轿厢回落','守闸的人还在，梯底没开。等乘客落稳再上升。'];
 }
 // Instructions follow the selected seat. Team assignments change at handoffs.
 function switchAdvice(s){
@@ -1036,19 +1913,19 @@ function switchAdvice(s){
   }
   if(!lower){
     return [f.stage===2?'货箱回收中，先去换轨':'上层 · 抢先换轨',
-      '按住 '+forward+'，踩到黄线点空格跳过电网。'+(f.direction<0?'回程有两处断轨。':'赶在货箱前踩齐蓝台。')];
+      '按住 '+forward+'，踩到黄线点空格跳过电网。'+(f.direction<0?'第二跳先看对岸有没有入画。':'赶在货箱前踩齐蓝台。')];
   }
   if(f.stage===0||f.stage===2){
     if(f.misses){
       if(has(f.held,i)){
         const behind=s.players.some((q,j)=>has(f.team,j)&&(q.x-f.target)*f.direction<0);
         if(behind&&(f.cue&(f.direction>0?2:1)))return ['给队友留出位置','轻按 '+forward+' 往前挪一点，让后排也踩到黄板上。'];
-        return ['踩稳回收板','在黄板上等箱子送回来。发出后再按 '+forward+' 追上去。'];
+        return ['踩稳回收板',gapReport(s)+'等箱子送回来，发出后按 '+forward+' 追上去。'];
       }
       const key=(p.x-f.target)*f.direction<0?forward:back;
       return ['回到黄色回收板','按 '+key+' 去回收槽上方的黄板。遇到断轨，在黄线处跳过去。'];
     }
-    return ['下层 · 合力发货','按住 '+forward+' 踩齐起点黄板。发货后追到黄梯，小旗前松手，越过红边会掉下去。'];
+    return ['下层 · 合力发货',gapReport(s)+'按 '+forward+' 踩齐黄板就会发货，可以抢发。追到黄梯，在小旗前松手。'];
   }
   return ['赶去黄台接货','按住 '+forward+'，'+(f.direction<0?'在黄线处跳过断轨。':'抢在货箱前到达黄台。')+'小旗前松手，冲过去会掉下去。'];
 }
@@ -1076,21 +1953,19 @@ function freightAdvice(s){
     return ['把配重箱送入卡槽',(f.practice?'按住 D，和队友一起推。':'从当前角色起，用 '+pushNames(s.count)+' 向右推。')+'至少需要 '+Math.floor(s.count/2)+' 人出力。'];
   }
   if(f.stage===1)return aboard?['乘橙台上楼','松手站稳，别走出平台。到站后分组往左。']:['登上橙台','按住 D 走到橙台上，等全员到齐。'];
-  if(f.flags&1)return ['梯底打开了！','守闸的人快踩回黄板，等最后一人出梯再离开。'];
   if(f.stage<4){
     if(guard){
       if(has(f.held,i))return ['守住下层黄板','靠左站稳，等乘客在楼上接手。行驶中离板，梯底会打开。'];
       if((f.cue&4)&&p.floor!==AIR)return ['跳上齿轮左侧高台','按住 A 点空格，继续往左走到黄板尽头。'];
       return ['去左侧守闸','按住 A，在箭头处跳过红齿轮。走到最左边踩稳黄板。'];
     }
-    if(f.travel===226)return ['出梯，接手开关','按住 D 到右边黄板尽头。全员出梯后，空梯会下楼接人。'];
+    if(f.travel===226)return [f.waiting?waitingBelow(s):'出梯，接手开关','按住 D 到右边黄板尽头。首班乘客踩齐，空梯就会下楼接人。'];
     if(aboard&&!(f.cue&1))return ['留在蓝梯，别跳','先松手。等蓝梯升到顶，再按 D 向右走出电梯。'];
     if(f.cue&2)return ['向右回到蓝梯','等蓝梯回到底，按 D 在箭头处跳过齿轮，登梯后松手。'];
     return ['走到蓝梯中间','按 A 向左走到蓝梯中间就松手，给队友留位置。别碰左边的红齿轮。'];
   }
   if(f.stage<6){
     if(!guard)return [has(f.held,i)?'守住楼上黄板':'往右补上黄板','按住 D 靠右站稳，等末班车到顶。中途离板会让乘客掉下去。'];
-    if(f.stage===4)return ['等空梯回来','先留在左侧高台。蓝梯停稳后，向右跳过齿轮。'];
     if((f.cue&4)&&p.floor!==AIR)return ['现在向右跳！','按住 D 点空格，越过齿轮，落到蓝梯上松手。'];
     return aboard||!f.cue?['搭最后一班货梯','松手站稳。到顶后，全员一起向右登台。']:['轮到你上车','按住 D，在箭头处跳过齿轮，落上蓝梯就松手。'];
   }
@@ -1099,20 +1974,29 @@ function freightAdvice(s){
 }
 function worksSeat(s,i){
   const f=s.factory,team=has(f.team,i),held=has(f.held,i),done=has(f.done,i);
+  if(has(f.stacked,i))return '待下肩';
   if(s.level===14){
     if(f.stage===4)return '换层';
+    if(!team&&(f.stage===0||f.stage===2)&&has(f.cleared,i)&&!done)return '已过断轨';
     return team?held?'踩稳':f.stage===1||f.stage===3?'接货':'发货':done?'踩稳':'换轨';
   }
   if(s.level===15){
     if(f.stage<2)return done?'到位':'下井';
     if(f.stage===8)return done?'到顶':'集合';
     if(f.timer)return '升层';
+    if(f.tension)return has(f.near_bar|f.far_bar,i)?'踩稳':team?'回踩':'接手';
+    if(f.stage===4){
+      if(has(f.middle,i))return s.players[i].support>=0?'搭肩':'中台';
+      if(has(f.far_bar,i))return '蓝板';
+      if(has(f.near_bar,i))return f.middle?'可松脚':'黄板';
+      return s.players[i].x<180?'接班':'上台';
+    }
     return held?'踩稳':team?'守板':done?'到位':'过带';
   }
   if(!f.stage)return done?'反推':held?'出力':'推箱';
   if(f.stage===1)return done?'上车':'登梯';
   if(f.stage===6)return done?'到顶':'集合';
-  if(f.stage===4&&team)return '等梯';
+  if(has(f.waiting,i)&&!held)return f.stage===4?'等梯':'在楼下';
   return held?'踩稳':(f.stage<4?team:!team)?'守闸':done?'乘梯':'登梯';
 }
 function worksMeters(s){
@@ -1121,7 +2005,7 @@ function worksMeters(s){
   const mid=(title,k,total,icon='plate')=>meter('#relay',title,k,total,icon);
   const end=(title,k,total,icon='flag')=>meter('#goal',title,k,total,icon);
   if(s.level===14){
-    left('黄台',a,team);
+    left(f.stage===0||f.stage===2?f.misses?'回收板':'发货板':'黄台',a,team);
     mid('蓝台',b,n-team);
     const delivered=f.stage>=3||s.phase==='won';
     end('送达',Number(f.direction<0)+Number(delivered),2,'lock');
@@ -1130,6 +2014,22 @@ function worksMeters(s){
   }
   if(s.level===15){
     const level=f.stage>>1, last=f.stage===8;
+    if(level===2&&!f.timer&&(f.stage===4||f.tension)){
+      const near=f.stage===4?f.target:n-f.target;
+      left('蓝板',countBits(f.far_bar),n-near);
+      mid('中台',Number(!!f.middle),1,'step');
+      if(f.middle)end('松脚',Number(countBits(f.near_bar)<near),1,'plate');
+      else end('黄板',countBits(f.near_bar),near,'plate');
+      if(f.tension||f.speed<0)return f.tension?'即将反卷！':'反卷中';
+      if(f.misses)return '弹簧已用';
+      return f.flap===f.open_ticks?'挡板放平':f.flap?'挡板转动':f.middle?'黄板可松':'挡板竖起';
+    }
+    if(f.stage===5&&!f.timer){
+      left('左板',a,f.target);
+      mid('交班',1,1,'lock');
+      end('到达',b,n);
+      return f.speed<0?'反卷中':f.misses?'弹簧已用':'弹簧就绪';
+    }
     left('下井',Math.min(2,f.stage),2,'step');
     if(!level||last)mid(last?'升层':'落地',last?3:b,last?3:n,'step');
     else mid('刹车',a,f.target);
@@ -1150,6 +2050,7 @@ function worksMeters(s){
   }else{
     left('入槽',1,1,'lock');mid('接送',2,2,'step');end('终点',countBits(s.ready),n);
   }
+  if(f.stage===4&&a<n-guards)return '空梯回升';
   return ['送配重','橙台上升','分组登梯','第一班','空梯下行','末班车','屋顶集合'][f.stage];
 }
 function factoryCrash(s){
@@ -1169,7 +2070,6 @@ function factoryAdvice(s){
     (s.level===16?'齿轮工厂已到顶。按 Enter 回到草原。':'按 Enter 进入「'+stages[s.level].name+'」。')+
     (f.practice?'陪练不记通关。':'按 R 可以重玩本关。')];
   if(s.phase==='paused')return ['已暂停','继续后请重新按键。'];
-  if(!guide)return ['齿轮工厂','小地图的白框就是全队的视野。有人遇险，全队从本关起点重来。'];
   if(s.level===14)return switchAdvice(s);
   if(s.level===15)return brakeAdvice(s);
   if(s.level===16)return freightAdvice(s);
@@ -1181,20 +2081,12 @@ function factoryAdvice(s){
       if(f.opposing){
         const balance=countBits(f.pushers)+' 人向右推，'+countBits(f.opposing)+' 人反推。';
         const hint=has(f.opposing,s.active)?'松开左键就能撤力。':'';
-        if(f.slip_ticks)return [f.speed_pct<0?'合力不足，箱子正在下滑':'再不补力就会下滑',
-          balance+'上坡还差 '+(f.required-f.net)+' 人的力。'+hint];
         if(f.speed_pct<0)return ['反推占优',balance+'箱子正往坡脚退。'+hint];
         if(f.net>=f.required)return ['合力足够',balance+'箱子继续前进。'];
         return [f.net===0?'两边推力抵消':'双方角力，箱子停住了',balance+hint];
       }
       if(p.x>f.box && (p.floor===GROUND||p.floor===HIGH) && p.x-f.box<110)
         return ['站在箱子前方','贴着箱子按 A 或 ← 反推，松手就会被箱子顶着走。向左跳回箱后可以继续帮推。'];
-      if(f.slip_ticks){
-        const missing=f.required-(f.net??countBits(f.pushers));
-        const tip=f.practice?'按住 D 或 →，贴紧队友一起推。':'用 '+pushNames(s.count)+' 让队员一起向右推。';
-        return [(f.speed_pct<0?'箱子正在下滑':'推力不足')+(missing>0?' · 还差 '+missing+' 人':''),
-          tip+'凑齐 '+f.required+' 人就能刹住箱子，继续上坡。'];
-      }
       if(!f.practice)return [title,'从当前角色起，'+pushNames(s.count)+' 分别让队员向右走。灯亮齐就能前进，上坡时多一人推得更快。'];
       if(uphill)return [title,'按住 D 或 → 和队友一起推。坡上松手超过 0.3 秒，箱子会往回滑。完全上坡后只需 '+(f.required-1)+' 人。'];
       if(right)return ['上坡完成，准备接应','跟着货箱往右走，等箱子打勾后，按住 D 和空格跳过箱子去蓝台。'];
@@ -1216,6 +2108,16 @@ function factoryAdvice(s){
   return ['折返，向左上方跳','按住 A 或 ←，每到一级台阶前按一次空格。落地后再跳，大家一起到旗子下。'];
 }
 function advice(s){
+  if(s.phase==='playing'&&blueOverload(s)){
+    return ['蓝台超员，弹簧已亮',helpLevel===2?'一人在蓝台左半边站稳，头顶没人时按住 A 点跳，越过箱子回橙台。':
+      '蓝台多了人。绿色弹簧能送人回橙台。'];
+  }
+  if(s.mail?.spring&&s.phase==='playing'&&clipped.has(s.active)&&s.mail.owners[s.mail.spring-1]===s.active)
+    return [s.mail.spring===3?'C 垫 · 蓄力已保留':'按住跳键接管蓄力',springHelp(s)[1]];
+  const brief=shortHelp(s);
+  if(brief&&(s.mail?.cross||trioPass(s.mail))&&clipped.has(s.active)&&helpLevel===2)
+    return ['按住跳键接管夹网',brief[1]];
+  if(brief)return brief;
   if(s.factory)return factoryAdvice(s);
   if(s.mine){
     const m=s.mine;
@@ -1241,21 +2143,21 @@ function advice(s){
     if(m.level===10&&m.waiting)return ['轮到你，点空格！',m.section===2?'双箭头要借力。邻车会帮你压稳弹簧。':'上面有矮棚，这次只能小跳。'];
     if((m.level===10||m.level===12)&&(!m.step||mineSaved))return [mineSection(m),mineHint(s)];
     if(m.intro){
-      if(!m.practice)return ['轮到谁，谁就跳',mineHint(s)];
+      if(m.rail)return ['青轨接应',mineHint(s)];
+      if(!m.practice)return ['分头过障碍',mineHint(s)];
       if(!m.step)return ['点空格发车','你只管 '+(active+1)+' 号，队友由电脑操作。金色箭头亮起，点一下空格。'];
       if(mineSaved)return [mineSection(m),mineHint(s)];
       if(m.air[active])return ['跳起来了','等你的车落地，不用连按。'];
       if(m.waiting||mineNeedsJump(m,active)&&m.due<=m.cue)
-        return ['轮到 '+(active+1)+' 号，点空格！','也可以点画面下方的 ↑。练习时矿车会停下来等你。'];
+        return ['轮到 '+(active+1)+' 号，点空格！','也可以点左上角或右上角的 ↑。练习时矿车会停下来等你。'];
       if(!m.action[active])return ['等队友通过','电脑会自己跳。等你的金色箭头亮起再按。'];
       return ['准备起跳','看 '+(active+1)+' 号车头顶，金色箭头亮起时点一下空格。'];
     }
     if(m.rotating||mineSaved)return [mineSection(m),mineHint(s)];
     if(m.practice){
       if(!m.step)return [m.section===1?'你控制 '+(active+1)+' 号，队友自动配合':'按键重试第 '+m.section+' 段',
-        '按方向键发车。金框亮起时，左右箭头按住，向上点空格。过矿灯后领车转到队尾。'];
+        '按方向键发车。金框亮起时，左右箭头按住，向上点空格。过矿灯后尾车领队。'];
       const a=m.action[active], arrow=a===1?'←':'→';
-      if(!guide)return ['看金框里的箭头','你的帽号和按键不变。'];
       if(m.failed&(1<<active))return a===4?['没借到力','离轨前要有邻车向你压满六格。']:
         ['这次跳高了','棚下要小跳，邻车得往外压。'];
       const assisted=assistedCart(m,active);
@@ -1275,7 +2177,6 @@ function advice(s){
     }
     if(!s.mine.step)return [s.mine.section===1?'低头帮忙，轮流跳':'按键重试本段',mineHint(s)+
       (s.count>2?' 一个人试玩可开启队友陪练。':' 单箭头小跳，双箭头借力高跳。')];
-    if(!guide)return ['看各自的箭头','按住方向低头，起跳时松开方向键。'];
     const hint=mineHint(s);
     return ['第 '+s.mine.beat+' 拍 · 车头在右',hint.endsWith('。')?hint:hint+'。低头的先压稳，跳的人等亮灯再点。'];
   }
@@ -1283,8 +2184,7 @@ function advice(s){
     if(s.phase==='won')return [s.mail.returning?'包裹已送达！':'邮件全部送达！',
       '按 Enter 进入下一关「'+stages[s.level].name+'」。按 R 重玩本关。'];
     if(s.phase==='paused')return ['已暂停','继续后请重新按键。'];
-    if(!guide)return ['云端邮局',s.level===8?'去程投信，回程搭肩把包裹送到 A。':'把每封信送到亮起的邮筒，最后全员站上方格。'];
-    if(s.mail.box)return ['搭肩把包裹送回 A',boxHint(s)];
+    if(s.mail.box)return parcelHelp(s);
     if(s.mail.swap===1)return ['第 '+s.mail.round+' 次换位 · 按新帽号站稳',mailHint(s)];
     const title=clipped.has(active)?'按住跳键接管，再松手':s.mail.spring?'搭肩弹射，点亮开关':
       s.level===5?'各组送出第一封信':'静止张网，方向加跳补位';
@@ -1299,15 +2199,10 @@ function advice(s){
     return [title,finish?'按 Enter 前往云端邮局，送出「第一封信」。':'按 Enter 进入下一关「'+stages[s.level].name+'」。按 R 可以重玩本关。'];
   }
   if(s.phase==='paused')return ['休息一下','按 P 或点击继续游戏，所有人都会从原地接着玩。'];
-  if(!guide)return ['本关目标',[
-    '每个人跳过两道沟，点亮风铃。有人落水，全队重来。',
-    '所有人一起翻过高墙，到右侧的旗子下集合。',
-    '左右任一块板满勾就能撑桥。右板站稳开门，落水全队重来。',
-    '高台撑下桥，右板撑上桥。守桥人要等队友到对岸。'
-  ][s.level-1]];
   return s.level===1?streamAdvice(s):s.level===2?wallAdvice(s):bridgeAdvice(s);
 }
 function seatState(s,p,i){
+  if(s.meadow?.stage)return sceneSeat(s,i);
   if(s.factory&&s.retry)return has(s.wet,i)?'遇险':'重来';
   if(s.factory?.stage!==undefined)return worksSeat(s,i);
   if(s.factory){
@@ -1320,13 +2215,14 @@ function seatState(s,p,i){
     if(f.phase===3)return '登梯';
     if(has(f.left,i))return f.phase===2?'斜车':'橙台';
     if(has(f.right,i))return '蓝台';
-    if(p.floor===SHOULDER)return '搭肩';
+    if(p.floor===SHOULDER)return has(f.stacked,i)?'待下肩':'搭肩';
     if(p.floor===LAND&&p.y===666)return '踩板';
-    if(f.required&&!f.practice)return '按 '+pushKeysBySeat[(i+s.count-s.active)%s.count].slice(-1);
+    if(f.required&&!f.practice&&helpLevel===2)return '按 '+pushKeysBySeat[(i+s.count-s.active)%s.count].slice(-1);
     return f.practice&&has(f.across,i)?'接应':'推箱';
   }
   if(s.mine)return mineStatus(s,i);
-  if(s.mail&&!s.unlocked&&(p.floor===GROUND||s.mail.box||s.mail.swap===1||s.mail.launched&(1<<i)))
+  if(s.mail&&!s.unlocked&&(p.floor===GROUND||s.mail.box||s.mail.cross||s.mail.reel||s.mail.bounce||s.mail.swap===1||
+    s.mail.launched&(1<<i)||(s.mail.spring&&s.mail.owners[s.mail.spring]===i&&p.support>=0)))
     return clipped.has(i)?'夹网':mailStatus(s,i);
   if(has(s.wet,i))return '落水';
   if(has(s.ready,i))return '终点';
@@ -1369,8 +2265,17 @@ function meter(id,title,done,total,icon){
   label(el.querySelector('b'),done+'/'+total);
   el.classList.toggle('complete',done>=total);
 }
+function blueOverload(s){
+  const f=s.factory;
+  return s.level===13&&f.phase===0&&f.box===f.slot&&countBits(f.right)>f.pads;
+}
 function mechanism(s){
   const n=s.count, locked=s.unlocked;
+  if(s.meadow?.stage){
+    const [meters,status]=sceneMetrics(s);
+    meters.forEach((args,i)=>meter(['#pressure','#relay','#goal'][i],...args));
+    return s.retry?'本段重试':status;
+  }
   if(s.factory?.stage!==undefined)return worksMeters(s);
   if(s.factory){
     const f=s.factory;
@@ -1380,6 +2285,8 @@ function mechanism(s){
       if(f.required)meter('#goal',f.opposing?'合力':'推力',f.net??countBits(f.pushers),f.required,'step');
       else meter('#goal','货箱',1,1,'lock');
       if(f.slip_ticks)return f.speed_pct<0?'货箱下滑':'推力不足';
+      if(trailingPusher(s)>=0)return '等队尾跟上';
+      if(blueOverload(s))return '蓝台超员';
       if(f.opposing)return f.speed_pct<0?'反向推回':f.net>=f.required?'合力推进':'双方角力';
       if(f.speed_pct>100)return '合力加速';
       return f.phase?'升降换层':f.box===f.slot?'分头上台':f.required>n-f.pads?'合力上坡':'推入卡槽';
@@ -1395,7 +2302,8 @@ function mechanism(s){
     meter('#pressure','拍次',m.step?m.beat:0,m.total,'wave');
     const pedal=lessonPedal(m);
     const late=!!(m.late&(1<<active)),wrong=!!(m.blame&(1<<active));
-    if(late||wrong){
+    if(m.transfer)meter('#relay','接钩',countBits(m.linked),s.count,'plate');
+    else if(late||wrong){
       meter('#relay','助力',0,6,'plate');
       label($('#relay b'),late?'太晚':'反向');
     }
@@ -1408,19 +2316,29 @@ function mechanism(s){
     meter('#goal','矿灯',mineLights(s),mineSections.length,'lamp');
     return mineCue(s);
   }
-  meter('#goal','终点',countBits(s.ready),n,'flag');
+  meter('#goal',s.meadow&&s.level>1?'集合':'终点',countBits(s.ready),n,'flag');
   if(s.mail){
     const m=s.mail;
     if(m.box){
       const b=m.box;
-      meter('#pressure','过杆',b.leg+b.gate,b.legs,'wave');
+      meter('#pressure','接稳',b.leg+b.gate,b.legs,'wave');
       meter('#relay','送达',b.leg+(b.mode===4),b.legs,'letter');
-      return b.mode===3?'掉包 · 重新搭肩':b.mode===4?'已送达':'包裹 · F → A';
+      if(m.reel&&!m.reel.gear)return '空钩 · 待控绳';
+      if(m.reel&&b.mode===5)return reelLabel(m.reel)+' · '+hookTrip(b);
+      if(b.mode===5||b.swing)return hookTrip(b);
+      if(m.reel&&b.mode!==3)return reelLabel(m.reel)+' · 第 '+(b.leg+1)+' 棒';
+      if(b.mode===7)return '落肩 · 待站稳';
+      return b.mode===3?'掉包 · 重新搭肩':b.mode===4?'已送达':b.gate?'接稳了':'包裹 · F → A';
     }
     if(s.level===6)meter('#pressure','开关',countBits(m.seals),3,'wave');
     else if(m.swap===1)meter('#pressure','换位',swappedCount(s),n,'wave');
     else meter('#pressure','张网',m.net.filter(t=>t===m.net_ticks).length,n,'wave');
     meter('#relay',s.level===8?'去信':'投箱',m.pos.filter(p=>p===7).length,m.end.filter(Boolean).length,'letter');
+    if(m.cross&&!s.unlocked)return crossLabel(m);
+    if(trioPass(m)&&!m.spring)return pads[m.pos[0]]+' → '+pads[m.dest[0]];
+    if(m.reel)return '去信 · '+reelLabel(m.reel);
+    if(m.bounce)return '接住急件！';
+    if(m.rescuer&&m.round===2&&m.swap===1)return m.rescuer+' 号接手 D';
     if(s.level===7&&!s.unlocked)return m.swap===1?'第 '+m.round+' 次换位':exchangePreview(m);
     return s.unlocked?'全员集合':s.level===8?'去信 · A → F':m.flight.filter(Boolean).length+' 封在途';
   }
@@ -1440,21 +2358,38 @@ function mechanism(s){
   if(s.retry)return '本关重来';
   if(s.falling)return '断桥落水';
   if(high){
+    if(locked&&s.crew===s.upper)return '上组已到齐';
+    if(locked&&!s.deck)return '落台断电';
     if(s.deck&&s.bridge)return '双桥已开';
     if(s.deck)return '上桥已开';
     if(s.bridge)return '下桥已开';
     return locked?'桥已断开':'上台开桥';
   }
+  if(locked)return s.bridge?'门已开 · 桥已通':'前往码头';
+  if(s.charge)return '两岸接通中';
   if(countBits(s.far)>=n-need)return countBits(s.plate)>=need?'两岸撑桥':'右板撑桥';
   return s.bridge?'左板撑桥':locked?'桥已断开':'踩板开桥';
 }
 function show(s){
+  panel.classList.toggle('native',!!s.ui);
+  panel.classList.toggle('sheet',!!s.ui&&(s.ui.page!==0||!!s.retry));
+  if(s.ui){
+    if(audible===!!s.ui.muted)setAudio(!s.ui.muted);
+    if(helpLevel!==s.ui.tier){
+      helpLevel=s.ui.tier;
+      $('#helpLevels').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===helpLevel)));
+    }
+    if(state&&s.active!==state.active&&active!==s.active)release();
+  }
   effects(s);
   const boarded=s.factory?.practice && s.factory.phase===1 && state?.factory?.phase===0;
-  if(boarded||mineChanged(s,state)||mailChanged(s,state))stopMoving();
+  const changed=sceneChanged(s,state);
+  if(boarded||mineChanged(s,state)||mailChanged(s,state)||(changed&&s.level!==3))stopMoving();
+  if(changed&&s.meadow.stage)highlightScene($('#progress'));
   if(s.level!==state?.level){
     labelPad(controls,!!s.mine,!!s.mine?.intro);
-    label($('#reset span'),s.mine?'整关重开':'重开');
+    canvas.parentElement.classList.toggle('sorter',s.level===14);
+    label($('#reset span'),s.mine||s.meadow&&s.level>1?'整关重开':'重开');
     $('#reset').title=s.mine?'R 从第 1 段重开，重置本关矿灯':'重开本关';
     const world=s.factory?'齿轮工厂':s.mine?'疯狂矿山':s.mail?'云端邮局':'初遇草原';
     document.title='咔嗒一起跳 · '+world;
@@ -1463,9 +2398,9 @@ function show(s){
   }
   const blocked=s.phase!=='playing'||!!s.retry;
   const invite=!blocked&&s.mine&&((s.mine.intro&&!s.mine.step)||s.mine.waiting||
-    (mineNeedsJump(s.mine,s.active)&&s.mine.due<=s.mine.cue));
+    (helpLevel===2&&mineNeedsJump(s.mine,s.active)&&s.mine.due<=s.mine.cue));
   const pedal=lessonPedal(s.mine);
-  const jumpCue=guide&&!blocked&&s.factory?.stage!==undefined&&
+  const jumpCue=helpLevel===2&&!blocked&&s.factory?.stage!==undefined&&
     s.players[s.active].floor!==AIR&&(s.factory.cue&4);
   const highlight=!blocked&&pedal?.seat===s.active?pedal.dir:invite||jumpCue?4:0;
   for(const button of controls)button.classList.toggle('look',Number(button.dataset.bit)===highlight);
@@ -1476,17 +2411,26 @@ function show(s){
   if($('#seats').children.length!==count)buildSeats(count);
   const paused=s.phase==='paused', won=s.phase==='won';
   $('#overlay').classList.toggle('retry',!!s.retry);
-  $('#overlay').hidden=!paused&&(!s.retry||!!s.mine);
-  $('#resume').hidden=!paused;
+  $('#overlay').hidden=!!s.ui||(!paused&&(!s.retry||!!s.mine));
+  $('#resume').hidden=!!s.ui||!paused;
   const lost=s.players.findIndex((_,i)=>has(s.wet,i));
-  label($('#overlay span'),s.retry&&!s.mine?(s.factory?factoryCrash(s):(lost+1)+' 号落水')+' · 全队重来':'已暂停');
+  label($('#overlay span'),s.retry&&!s.mine?(s.factory?factoryCrash(s):(lost+1)+' 号落水')+(s.meadow?.stage?' · 本段重试':' · 全队重来'):currentStage(s).label+' · 已暂停');
   label($('#pause span'),paused?'继续':'暂停');
   $('#pauseIcon').setAttribute('d',paused?'M6 4l13 8-13 8z':'M8 5v14m8-14v14');
-  $('#pause').hidden=won; $('#next').hidden=!won;
-  if(s.unlocked&&s.mail)clipped.clear();
+  const home=s.ui?.page===10 || s.ui?.page===11;
+  $('#pause').hidden=won||home; $('#next').hidden=!won;
+  // A repositioned courier can lose net contact even while the keyboard
+  // is elsewhere. Never replay that stale jump when they return to a pad.
+  if(s.mail)for(const i of clipped){
+    if(!has(s.mail.armed,i)||s.mail.returning||s.unlocked)clipped.delete(i);
+  }
+  if(s.mail?.bounce){
+    clipped.delete(s.mail.owners[2]);
+    clipped.delete(s.mail.owners[3]);
+  }
   label($('#next span'),nextLabel(s));
   label($('h2'),currentStage(s).name);
-  label($('#progress'),count+' 人组 · '+(s.factory?currentStage(s).label:s.mine?mineSection(s.mine):
+  label($('#progress'),count+' 人组 · '+(s.meadow&&s.level>1?sceneName(s):s.factory?currentStage(s).label:s.mine?mineSection(s.mine):
     '已过 '+countBits((s.cleared>>(s.mail?4:0))&15)+' / 4 关'));
   Array.from($('#levels').children).forEach((el,i)=>{
     const stage=stages[i],cleared=has(s.cleared,stage.id-1);
@@ -1500,7 +2444,8 @@ function show(s){
   $('#practice').title=s.factory?'切换陪练会从本关起点重开':'切换陪练会从第一段重新开始';
   $('#practice').disabled=!!s.retry;
   $('#practice').setAttribute('aria-pressed',String(!!assisted));
-  label($('#practice'),assisted?'队友陪练　开':'队友陪练　关');
+  label($('#practice'),assisted?'陪练 · 不记通关':'全手动 · 记通关');
+  $('#practice').setAttribute('aria-label',assisted?'队友陪练已开，不记录通关，点击切换为全手动':'全手动，记录通关，点击开启队友陪练');
   const speed=$('#speed'), slow=!!s.mine?.slow;
   speed.hidden=!s.mine?.practice||s.mine.slow===undefined;
   speed.disabled=!!s.retry||won;
@@ -1508,12 +2453,14 @@ function show(s){
   label(speed,slow?'✓ 慢速 75%':'慢速 75%');
   speed.title=slow?'恢复正常速度，不会重开':'切换 75% 慢速练习，不会重开';
   $('#countHelp').hidden=!speed.hidden;
-  const upcoming=s.mine&&guide&&nextMove(s.mine,active);
+  const upcoming=s.mine&&helpLevel===2&&nextMove(s.mine,active);
   $('#forecast').hidden=!upcoming;
   if(upcoming)label($('#forecast'),'下拍 '+upcoming);
-  label($('#first'),s.mine?.intro?'空格发车，再按空格跳跃。':s.mine?'A / D 向左或向右低头，空格跳。':'A / D 移动，空格跳。点击小人换人。');
+  label($('#first'),s.mail?.box?.mode===5?'挂钩后再点一次跳键脱钩。':s.mine?.intro?'空格发车，再按空格跳跃。':s.mine?'A / D 向左或向右低头，空格跳。':'A / D 移动，空格跳。点击小人换人。');
   label($('#second'),s.factory?.practice?'陪练中　其余队友自动操作，练习不记通关。':s.mine?.practice?'陪练中　其余矿车自动操作，练习不记通关。':
-    s.factory&&count>2?'同键盘协作 · 左 / 右 / 跳　'+['J L I','V F T','B G Y','N H U','M K O'].slice(0,count-1).map((k,i)=>((active+1+i)%count+1)+'号 '+k).join('　'):
+    count>2?'同键盘协作 · '+(s.mine?.intro?'跳':'左 / 右 / 跳')+'　'+
+      [Object.keys(buddy),...extraKeys].slice(0,count-1).map((row,i)=>((active+1+i)%count+1)+'号 '+
+        (s.mine?.intro?row.slice(-1):row).map(key=>key.slice(-1)).join(' ')).join('　'):
     (s.mine?.intro?'同键盘协作　I 跳跃，控制 ':'同键盘协作　J / L '+(s.mine?'低头':'移动')+'，I 跳跃，控制 ')+((active+1)%count+1)+' 号');
   for(const el of $('#counts').children)el.setAttribute('aria-pressed',String(Number(el.textContent)===count));
   Array.from($('#seats').children).forEach((el,i)=>{
@@ -1530,12 +2477,21 @@ function show(s){
   $('#relay').classList.toggle('miss',!!((s.mine?.late|s.mine?.blame)&(1<<active)));
   label($('#mechanism'),won?'过关！':paused?'已暂停':s.factory&&s.retry?'全队重来':status);
   $('#mechanism').classList.toggle('alert',!!(s.falling||s.wet||s.retry||s.factory?.slip_ticks||
-    (s.level===14&&s.factory.stage===2)||(s.level===15&&s.factory.speed<0)));
+    (s.level===14&&s.factory.stage===2)||(s.level===15&&(s.factory.speed<0||s.factory.tension))));
   const [title,tip]=advice(s);
   $('.hint').classList.toggle('won',won);
-  $('.hint').classList.toggle('fail',!!(s.retry||s.falling));
-  $('#guide').hidden=won||paused;
+  $('.hint').classList.toggle('fail',!!(s.retry||s.falling||s.factory?.tension));
+  $('#helpLevels').hidden=won||paused;
   label($('#task'),title);label($('#tip'),tip);
+  if(home){
+    const intro=s.ui.page===10;
+    label($('h2'),intro?'咔嗒一起跳':'选择关卡');
+    label($('#progress'),'四章 · 十六关');
+    label($('#mechanism'),intro?'一起出发':'选好关卡，再选人数');
+    label($('#task'),intro?'点小人试试借肩跳':'想从哪里开始？');
+    label($('#tip'),intro?'点蓝帽或橙帽，看看谁跳得更高。随时点「一起出发」选关。':'点屏幕上的关卡，再选队伍人数。左上角可以返回主页。');
+    label($('#first'),intro?'点「一起出发」进入选关页。':'点击关卡，选择人数。');
+  }
 }
 async function frame(){
   const start=performance.now(),seq=revision;
@@ -1551,7 +2507,7 @@ async function frame(){
         if(mustRelease){
           // Clear the native mask as well, even when the original key-up was lost.
           count=s.count;
-          send(release());
+          send([...release(),163,164,[161,165,162][helpLevel]]);
           mustRelease=false;
         }else show(s);
       }
@@ -1559,6 +2515,7 @@ async function frame(){
   }catch{offline();delay=750}
   setTimeout(frame,Math.max(delay,30-(performance.now()-start)));
 }
+send([169,163,164,161]);
 frame();
 </script>
 </body>

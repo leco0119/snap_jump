@@ -36,3 +36,17 @@ static inline int fr_pit_count(unsigned stage)
 {
     return stage==FR_ENGINE || stage==FR_ROOF ? 7 : FR_TEETH;
 }
+
+/* Show the actual left landing, not the suggested crew or just the
+ * pressed shoes. Include hats on shoulders and guards jumping in place.
+ * A passenger hopping in the shaft has not gone back downstairs. */
+static inline unsigned fr_waiting(const sj_game_t *g)
+{
+    if (g->works.stage<FR_SORT || g->works.stage>=FR_ROOF) return 0;
+    unsigned mask=0;
+    for (unsigned i=0;i<g->count;++i) {
+        const sj_player_t *p=&g->players[i];
+        if (p->x<FR_GEAR*SJ_SUB && p->y<=FR_LEDGE*SJ_SUB) mask|=1u<<i;
+    }
+    return mask;
+}

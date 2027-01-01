@@ -119,8 +119,21 @@ async function main(url) {
     await page.keyboard.down('g');
     await page.waitForFunction(() => state.factory.box>275);
     await force('4/4');
-    for (const k of ['g','f','l','d']) await page.keyboard.up(k);
-    await force('0/4');
+    await page.waitForFunction(() => state.factory.box>=335);
+    await page.keyboard.up('l');
+    await page.waitForFunction(() => state.factory.speed_pct<0);
+    await page.keyboard.down('h');
+    await page.waitForFunction(() => state.factory.pushers===29&&state.factory.speed_pct>0);
+    await page.waitForFunction(() => state.factory.speed_pct===0&&state.factory.box>=535);
+    assert.equal(await page.locator('#mechanism').innerText(),'等队尾跟上');
+    await capture('relief');
+    await page.keyboard.down('k');
+    await page.waitForFunction(() => state.factory.box>=650);
+    assert.notEqual(await page.locator('#mechanism').innerText(),'等队尾跟上');
+    // P6 only brings the camera along. P2 transmits the push without adding force.
+    assert.equal(await page.evaluate(()=>state.factory.pushers),29);
+    for (const k of ['k','h','g','f','d']) await page.keyboard.up(k);
+    await force('0/3');
     await press('p');
     await page.waitForFunction(() => state.phase==='paused');
     await press('p');
@@ -128,7 +141,7 @@ async function main(url) {
     await page.locator('#levels button').first().click();
     await page.waitForFunction(() => state.level===1 && !state.factory);
     assert.deepEqual(errors,[]);
-    console.log('4-1 passed: practice, camera, roof, 6 seats, rollback, counterpush, extra force, selection, manual and pause');
+    console.log('4-1 passed: practice, camera, roof, 6 seats, rollback, counterpush, relief, camera release, selection, manual and pause');
   } finally { await browser.close(); }
 }
 main(process.argv[2]).catch(e=>{ console.error(e); process.exitCode=1 });

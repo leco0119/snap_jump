@@ -259,6 +259,71 @@ static void mine_training_obstacle(canvas_t c, int x, bool gap)
     mail_rect(c,x-2,y-51,5,13,MN_CYAN);
 }
 
+/* The pressure shoe and the car's cue share one pictogram. No direction key
+ * is required. The passenger holds the shoe down just by staying grounded. */
+static void mine_rail_icon(canvas_t c,int x,int y,uint16_t ink,uint16_t fill)
+{
+    mail_dot(c,x,y-3,8,ink);
+    mail_dot(c,x,y-3,4,fill);
+    mail_rect(c,x-12,y+6,25,4,ink);
+    for (int d=-1;d<=1;d+=2) mail_rect(c,x+7*d-2,y+10,5,3,ink);
+}
+
+static void mine_weight_rail(canvas_t c,int x,bool loaded,bool missed)
+{
+    const int left=x-SJ_RAIL_LEAD, w=SJ_RAIL_LEAD+SJ_DUCK_RADIUS+1;
+    if (left>SJ_SIZE || left+w<0) return;
+    int y=SJ_RAIL+(loaded?2:0), mid=left+w/2;
+    uint16_t ink=missed?MN_HIT:loaded?MN_GO:MN_CYAN;
+    mail_round(c,left-2,y-3,w+4,23,4,MN_INK);
+    mail_rect(c,left,y,w,6,ink);
+    for (int i=0;i<3;++i) mail_rect(c,mid+i*10-12,y+9,5,6,ink);
+    if (!loaded && !missed) {
+        mail_dot(c,mid,y+29,17,MN_INK);
+        mine_rail_icon(c,mid,y+27,ink,MN_INK);
+    }
+}
+
+/* Trace the pressure from the left wheel to the following car's wheel.
+ * The shoe scrolls under the train, but both endpoints stay on the cars. */
+static void mine_rail_link(canvas_t c, const sj_game_t *g, unsigned i, const int *height,
+                           const sj_mine_feedback_t *f)
+{
+    int x=g->players[i].x/SJ_SUB-MN_AXLE, y=height[i]-MN_RADIUS+1;
+    int base=SJ_RAIL+17;
+    bool broken=g->mine.rock&(1u<<i);
+    uint16_t ink=broken?MN_HIT:MN_GO;
+    /* Keep the shoe connected to the wheel from the first tick of contact. */
+    mail_rect(c,x-2,SJ_RAIL+2,MN_AXLE+6,6,ink);
+    if (f->rail_to) {
+        int tx=g->players[i+1].x/SJ_SUB-MN_AXLE, ty=height[i+1]-MN_RADIUS+1;
+        uint16_t line=broken?(f->rail_lost?MN_HIT:MN_STEEL):ink;
+        for (int r=5;r>0;r-=3) {
+            uint16_t color=r==5?MN_INK:line;
+            mail_line(c,x,broken?base-3:y,x,base,r,color);
+            mail_line(c,x,base,tx,base,r,color);
+            mail_line(c,tx,base,tx,ty,r,color);
+        }
+        if (!broken) {
+            int pulse=x-(int)(g->mine.step%18)*3;
+            mail_dot(c,pulse,base,3,PO_PAPER);
+        }
+        mail_dot(c,tx,ty,7,line);
+        mail_dot(c,tx,ty,4,MN_INK);
+        if (f->rail_lost) {
+            mail_dot(c,tx,ty,13,MN_INK);
+            for (int d=-1;d<=1;d+=2) mail_line(c,tx-6,ty-6*d,tx+6,ty+6*d,2,line);
+        }
+    }
+    mail_dot(c,x,y,8,ink);
+    mail_dot(c,x,y,4,MN_INK);
+    if (broken) {
+        /* The gap between the raised wheel and the shoe opens first. */
+        for (int d=-1;d<=1;d+=2)
+            mail_line(c,x+d*5,SJ_RAIL-5,x+d*10,SJ_RAIL-11,2,MN_HIT);
+    } else mail_dot(c,x,y,2,PO_PAPER);
+}
+
 static void mine_soft_lamp(canvas_t c, int x, const sj_game_t *g)
 {
     bool swing=g->mine.swing;
@@ -355,7 +420,7 @@ static void mine_wagon(canvas_t c, const sj_game_t *g, unsigned i, bool focus, i
     int dir=(m->lean[i]==SJ_RIGHT)-(m->lean[i]==SJ_LEFT);
     bool air=m->air[i]!=0, crash=(m->beam|m->rock|m->roof)&(1u<<i);
     uint16_t coat=mail_coats[i];
-    if (air) {
+    if (air && !(g->level==SJ_FIRST_RIDE && crash)) {
         uint16_t glow=m->source[i]?MN_AMBER:MN_CYAN;
         for (int j=-1;j<=1;++j)
             mail_round(c,x+11*j-2,y+3,4,j?12:22,2,glow);
@@ -368,7 +433,7 @@ static void mine_wagon(canvas_t c, const sj_game_t *g, unsigned i, bool focus, i
 
     /* Lower the helmet into the tub to duck. Keep the number on the
      * same colour even as the rider reaches across towards a neighbour. */
-    int hx=x+9*dir, hy=y-(dir?60:77);
+    int hx=x+9*dir, hy=y-(dir?62:77);
     if (crash && g->level==SJ_FIRST_RIDE && g->retry>SJ_CRASH/2) {
         int t=SJ_CRASH-g->retry;
         hy-=t*(SJ_CRASH/2-t)/34;
@@ -394,13 +459,13 @@ static void mine_wagon(canvas_t c, const sj_game_t *g, unsigned i, bool focus, i
         mail_line(c,hx-15,hy+10,hx+14,hy-2,2,MN_AMBER);
         mail_dot(c,hx+12,hy-8,3,MN_LIGHT);
     }
-    mine_slab(c,x-23,y-32,47,5,21,37,MN_INK);
-    mine_slab(c,x-20,y-31,41,5,18,31,coat);
-    mail_round(c,x-25,y-35,51,7,3,MN_INK);
-    mail_rect(c,x-22,y-32,45,3,focus?MN_AMBER:PO_PAPER);
+    mine_slab(c,x-23,y-34,47,5,23,37,MN_INK);
+    mine_slab(c,x-20,y-33,41,5,20,31,coat);
+    mail_round(c,x-25,y-37,51,7,3,MN_INK);
+    mail_rect(c,x-22,y-35,45,3,focus?MN_AMBER:PO_PAPER);
     mail_dot(c,x-12,y-22,2,MN_INK);
     mail_dot(c,x+12,y-22,2,MN_INK);
-    mail_label(c,6+i,x,y-21,2,MN_INK);
+    paint(c,ART_number0+i,x-8,y-31);
 }
 
 static void mine_spring(canvas_t c, const sj_game_t *g, unsigned i, int action,
@@ -488,10 +553,69 @@ static void mine_impact(canvas_t c, const sj_game_t *g, unsigned i)
     }
 }
 
-static void mine_cue(canvas_t c, const sj_game_t *g, unsigned i, int action, int until,
-                     bool focus, const sj_mine_feedback_t *f)
+/* The top row already occupies the new car positions while the hoist is
+ * moving. Show the new couplers there, including a restart without a hoist.
+ * Give the full first input window back to the ordinary cue. */
+static bool mine_show_order(const sj_game_t *g)
 {
-    int x=g->players[i].x/SJ_SUB;
+    return (g->level==SJ_MINE || g->level==SJ_RUNAWAY) && g->mine.section>1 &&
+           g->mine.step<SJ_APPROACH-sj_mine_cue(g);
+}
+
+/* Leave the two top corners to jumping thumbs. Keep the cards above their
+ * cars where possible, and center longer trains in the remaining strip.
+ * At six seats only the gutters and borders shrink, never the symbols. */
+static int mine_card_pitch(const sj_game_t *g)
+{
+    return g->count==6 ? 46 : SJ_PITCH;
+}
+
+static int mine_card_x(const sj_game_t *g,unsigned i)
+{
+    int pitch=mine_card_pitch(g);
+    int lead=g->count<=4 ? SJ_LEAD : (SJ_SIZE+((int)g->count-1)*pitch)/2;
+    return lead-(int)sj_mine_position(g,i)*pitch;
+}
+
+static void mine_card_frame(canvas_t c,const sj_game_t *g,int x,uint16_t rim)
+{
+    int r=g->count==6 ? 21 : 24;
+    mail_round(c,x-r,10,2*r+1,74,10,rim);
+    mail_round(c,x-r+3,13,2*r-5,68,7,MN_INK);
+}
+
+static void mine_order_badge(canvas_t c,const sj_game_t *g,unsigned i,int x,int home)
+{
+    uint16_t coat=mail_coats[i], rim=x==home?MN_AMBER:MN_CYAN;
+    mine_card_frame(c,g,x,rim);
+    mail_round(c,x-16,19,33,32,12,coat);
+    mail_rect(c,x-16,35,33,13,coat);
+    mail_round(c,x-19,47,39,5,2,coat);
+    mail_label(c,6+i,x,35,3,MN_INK);
+    int pitch=mine_card_pitch(g);
+    unsigned pos=sj_mine_position(g,i);
+    int left=pos+1<g->count && x>=home ? pitch/2 : 0;
+    int right=pos && x<=home ? pitch/2 : 0;
+    mail_rect(c,x-left,60,left+right+1,11,MN_INK);
+    mail_rect(c,x-left,63,left+right+1,5,PO_PAPER);
+    mail_dot(c,x,65,8,rim);
+    mail_dot(c,x,65,4,MN_INK);
+    if (x==home) mail_dot(c,x,65,2,PO_PAPER);
+}
+
+static void mine_cue(canvas_t c, const sj_game_t *g, unsigned i, int action, int until,
+                     unsigned local, const sj_mine_feedback_t *f, bool directions, bool hidden)
+{
+    int x=mine_card_x(g,i);
+    bool focus=i==local;
+    if (mine_show_order(g)) {
+        int home=mine_card_x(g,local),pitch=mine_card_pitch(g);
+        if (x>=home-pitch && x<=home+pitch) {
+            mine_order_badge(c,g,i,x,home);
+            return;
+        }
+        action=0;
+    }
     unsigned bit=1u<<i;
     bool hit=(g->mine.beam|g->mine.rock|g->mine.roof|g->mine.blame|f->late)&bit;
     bool rescue=g->mine.hung && !g->mine.resuming;
@@ -501,12 +625,27 @@ static void mine_cue(canvas_t c, const sj_game_t *g, unsigned i, int action, int
     /* A free jump before the stripe is not a successful tap for this stone. */
     bool launched=g->mine.air[i] && g->mine.air[i]>=until+SJ_RISE_TICKS-SJ_TAKEOFF;
     bool primed=!g->retry && !rescue && ((action>=3 && until<=cue && (g->players[i].queued || launched)) ||
-                (g->level==SJ_FIRST_RIDE && g->players[i].queued));
+                (g->level==SJ_FIRST_RIDE && g->players[i].queued && !g->mine.air[i]));
     uint16_t coat=mail_coats[i], rim=hit?MN_HIT:focus?MN_AMBER:MN_INK;
-    mail_round(c,x-24,10,49,74,10,rim);
-    mail_round(c,x-21,13,43,68,7,MN_INK);
-    mail_round(c,x-17,16,35,21,5,coat);
-    mail_label(c,6+i,x,26,2,MN_INK);
+    mine_card_frame(c,g,x,rim);
+    mail_round(c,x-17,15,35,23,5,coat);
+    paint(c,ART_number0+i,x-8,18);
+    /* A partner sees the required height. My lamp only reports the common
+     * beat, plus the outcome of inputs I have already made. */
+    if (hidden && action && !hit && !primed && !g->retry && !g->won &&
+        !((f->failed|f->missed|f->early_jump|f->late_jump)&bit)) {
+        bool open=until<=cue;
+        uint16_t ink=open?MN_INK:MN_LIGHT;
+        if (open) mail_round(c,x-17,40,35,34,6,PO_PAPER);
+        mail_line(c,x-8,52,x-4,47,2,ink);
+        mail_line(c,x-4,47,x+5,47,2,ink);
+        mail_line(c,x+5,47,x+8,52,2,ink);
+        mail_line(c,x+8,52,x,59,2,ink);
+        mail_rect(c,x-2,59,5,4,ink);
+        mail_dot(c,x,68,2,ink);
+        if (open) mail_rect(c,x-17,76,34*(cue-(until>0?until:0))/cue,3,MN_LIGHT);
+        return;
+    }
     if (now || primed) mail_round(c,x-17,40,35,34,6,primed?PO_PAPER:action==3?MN_CYAN:MN_AMBER);
     uint16_t ink=now?MN_INK:action==3?MN_CYAN:action==4?MN_AMBER:PO_PAPER;
     if (f->late&bit) {
@@ -522,6 +661,11 @@ static void mine_cue(canvas_t c, const sj_game_t *g, unsigned i, int action, int
         uint16_t check=primed?MN_INK:MN_CYAN;
         mail_line(c,x-9,56,x-3,62,3,check);
         mail_line(c,x-3,62,x+9,49,3,check);
+    } else if (!directions && (action==SJ_LEFT || action==SJ_RIGHT)) {
+        /* Show the low beam. Let the team choose which way to lean. */
+        mail_round(c,x-12,46,25,5,2,ink);
+        mail_dot(c,x,58,4,ink);
+        mail_round(c,x-9,64,19,5,2,ink);
     } else if (action==SJ_LEFT || action==SJ_RIGHT) {
         int d=action==SJ_LEFT?-1:1;
         mail_line(c,x-10*d,57,x+10*d,57,2,ink);
@@ -540,27 +684,31 @@ static void mine_cue(canvas_t c, const sj_game_t *g, unsigned i, int action, int
         mail_rect(c,x-17,76,width,2,now?MN_LIGHT:coat);
     }
     if ((action==SJ_LEFT || action==SJ_RIGHT) && now && !(f->late&bit)) {
-        int charge=g->mine.lean[i]==action ? g->mine.press[i] : 0;
+        int charge=!directions || g->mine.lean[i]==action ? g->mine.press[i] : 0;
         for (int k=0;k<SJ_PRIME;++k)
             mail_rect(c,x-17+6*k,75,5,4,k<charge?MN_AMBER:MN_NIGHT);
     }
 }
 
-/* The smaller, muted strip belongs only to the local player. Its cue is
- * the following beat in that player's current position after the hoist. */
-static void mine_preview(canvas_t c, const sj_game_t *g, unsigned focus, int beat)
+/* A caller gets a full beat to name a neighbour's obstacle. Their own
+ * next beat and the suggested pedal direction stay off the private panel. */
+static void mine_preview(canvas_t c, const sj_game_t *g, unsigned focus, int beat, bool report)
 {
-    if (g->level!=SJ_MINE || !g->mine.step || g->mine.rotating || g->retry || g->won) return;
+    if ((g->level!=SJ_MINE && g->level!=SJ_RUNAWAY) || !g->mine.step ||
+        g->mine.rotating || g->mine.hung || g->retry || g->won) return;
     int next=sj_mine_action(g,focus,beat+1);
     if (!next) return;
-    int x=g->players[focus].x/SJ_SUB;
+    int x=mine_card_x(g,focus);
     mail_round(c,x-21,85,43,22,5,MN_INK);
     for (int k=-15;k<=-10;k+=5) {
         mail_line(c,x+k,92,x+k+4,96,1,MN_STEEL);
         mail_line(c,x+k,100,x+k+4,96,1,MN_STEEL);
     }
     x+=7;
-    if (next<=SJ_RIGHT) {
+    if (next<=SJ_RIGHT && report) {
+        mail_rect(c,x-8,90,17,4,MN_LIGHT);
+        mail_dot(c,x,99,4,MN_LIGHT);
+    } else if (next<=SJ_RIGHT) {
         int d=next==SJ_LEFT?-1:1;
         mail_line(c,x-7*d,96,x+7*d,96,1,MN_LIGHT);
         for (int k=-1;k<=1;k+=2) mail_line(c,x+d,96+5*k,x+7*d,96,1,MN_LIGHT);
@@ -572,8 +720,9 @@ static void mine_preview(canvas_t c, const sj_game_t *g, unsigned focus, int bea
 
 static void mine_marker(canvas_t c, int x, int y)
 {
-    mine_slab(c,x-15,y+39,31,15,-15,1,MN_INK);
-    mine_slab(c,x-10,y+36,21,10,-10,1,MN_AMBER);
+    /* Keep the focus marker on the sleepers, above a resting thumb. */
+    mine_slab(c,x-13,y+23,27,13,-13,1,MN_INK);
+    mine_slab(c,x-8,y+20,17,8,-8,1,MN_AMBER);
 }
 
 /* Ease in and out on the lift, overhead rail and descent. Derive the entire
@@ -582,28 +731,63 @@ static int mine_slide(int t, int ticks, int length)
 {
     if (t<=0) return 0;
     if (t>=ticks) return length;
-    return length*t*t*(3*ticks-2*t)/(ticks*ticks*ticks);
+    return (int)((int64_t)length*t*t*(3*ticks-2*t)/((int64_t)ticks*ticks*ticks));
+}
+
+/* Reconstruct the first winch directly from the old positions (hat numbers
+ * on section one). Only the pair's two ends move, even on a three-car bar. */
+static void mine_reverse_bars(canvas_t c, const sj_game_t *g, unsigned focus, int ticks)
+{
+    int t=g->mine.step, grade=mine_grade(g);
+    int lift=ticks/4, up=mine_slide(t<lift?t:ticks-t,lift,95);
+    for (unsigned first=0;first<g->count;) {
+        unsigned last=first+(g->count-first==3?2:1);
+        bool swap=(g->mine.flips&(1u<<first))!=0;
+        int delta=mine_slide(t-lift,ticks-2*lift,(int)(last-first)*SJ_PITCH);
+        for (unsigned i=first;i<=last;++i) {
+            int x=SJ_LEAD-(int)i*SJ_PITCH;
+            if (swap) x+=i==first?-delta:i==last?delta:0;
+            int y=SJ_RAIL+mine_slope(x,grade);
+            if (swap && i==first) {
+                y-=up;
+                mail_rect(c,x-3,92,7,y-161,MN_INK);
+                mail_rect(c,x-1,92,3,y-161,MN_AMBER);
+                mail_dot(c,x,93,6,MN_LIGHT);
+            }
+            mine_wagon(c,g,i,i==focus,x,y);
+            if (i==focus) mine_marker(c,x,y);
+        }
+        first=last+1;
+    }
 }
 
 static void mine_hoist(canvas_t c, const sj_game_t *g, unsigned focus)
 {
-    enum { LIFT=SJ_HOIST/4, ROLL=SJ_HOIST-2*LIFT, HEIGHT=126 };
-    int t=g->mine.step, span=((int)g->count-1)*SJ_PITCH;
-    int x=SJ_LEAD-mine_slide(t-LIFT,ROLL,span);
-    int y=SJ_RAIL-mine_slide(t<LIFT?t:SJ_HOIST-t,LIFT,HEIGHT);
-    int shift=SJ_PITCH-mine_slide(t-LIFT,ROLL,SJ_PITCH);
-    unsigned tail=sj_mine_seat(g,g->count-1);
+    enum { REVERSE=32, HEIGHT=126 };
+    int before=g->level==SJ_RUNAWAY && g->mine.section==2 && g->mine.flips ? REVERSE : 0;
+    int t=g->mine.step-before, span=((int)g->count-1)*SJ_PITCH;
+    if (t<0) {
+        mine_reverse_bars(c,g,focus,REVERSE);
+        return;
+    }
+    int total=SJ_HOIST-before, lift=total/4, roll=total-2*lift, grade=mine_grade(g);
+    int x=SJ_LEAD-span+mine_slide(t-lift,roll,span);
+    int y=SJ_RAIL+mine_slope(x,grade)-mine_slide(t<lift?t:total-t,lift,HEIGHT);
+    int shift=SJ_PITCH-mine_slide(t-lift,roll,SJ_PITCH);
+    unsigned lead=sj_mine_seat(g,0);
 
-    /* The old leader hangs from a trolley, the coupled cars roll forward. */
-    for (unsigned pos=0; pos+1<g->count; ++pos) {
+    /* Lift the former tail and ease the coupled cars back one place. */
+    for (unsigned pos=1; pos<g->count; ++pos) {
         unsigned i=sj_mine_seat(g,pos);
-        int at=g->players[i].x/SJ_SUB-shift;
-        if (pos) {
-            mail_line(c,at+17,SJ_RAIL-18,at+SJ_PITCH-17,SJ_RAIL-18,4,MN_INK);
-            mail_line(c,at+17,SJ_RAIL-18,at+SJ_PITCH-17,SJ_RAIL-18,1,MN_STEEL);
+        int at=g->players[i].x/SJ_SUB+shift;
+        int rail=SJ_RAIL+mine_slope(at,grade);
+        if (pos>1) {
+            int next=SJ_RAIL+mine_slope(at+SJ_PITCH,grade);
+            mail_line(c,at+17,rail-18,at+SJ_PITCH-17,next-18,4,MN_INK);
+            mail_line(c,at+17,rail-18,at+SJ_PITCH-17,next-18,1,MN_STEEL);
         }
-        mine_wagon(c,g,i,i==focus,at,SJ_RAIL);
-        if (i==focus) mine_marker(c,at,SJ_RAIL);
+        mine_wagon(c,g,i,i==focus,at,rail);
+        if (i==focus) mine_marker(c,at,rail);
     }
     for (int d=-1; d<=1; d+=2) {
         int a=x+12*d;
@@ -617,45 +801,49 @@ static void mine_hoist(canvas_t c, const sj_game_t *g, unsigned focus)
     mail_round(c,x-23,97,47,19,6,MN_INK);
     mail_round(c,x-19,100,39,13,3,MN_AMBER);
     for (int k=-1;k<=1;++k) mine_slab(c,x-3+11*k,100,6,-6,13,6,MN_INK);
-    mail_direction(c,x,y-99,-1,MN_LIGHT);
-    mine_wagon(c,g,tail,tail==focus,x,y);
-    if (tail==focus) mine_marker(c,x,y);
+    mail_direction(c,x,y-99,1,MN_LIGHT);
+    mine_wagon(c,g,lead,lead==focus,x,y);
+    if (lead==focus) mine_marker(c,x,y);
 }
 
-/* Keep the checkpoint on screen even when its lamp is behind the train.
- * The current lamp is gold, the completed ones mint and the rest dark. */
+/* The center console sits below the moving rail and between the swap
+ * and pause controls. The current lamp is gold and completed ones mint. */
 static void mine_sign(canvas_t c, const sj_game_t *g)
 {
-    int x=417;
+    int x=SJ_SIZE/2, y=SJ_SIZE-85;
     unsigned section=g->mine.section;
-    mail_rect(c,x-33,0,5,17,MN_INK);
-    mail_rect(c,x+29,0,5,17,MN_INK);
-    mail_round(c,x-50,10,101,74,10,MN_INK);
-    mail_round(c,x-46,14,93,66,6,MN(0x9e543b));
-    mail_rect(c,x-41,16,83,3,MN(0xe49056));
-    mail_dot(c,x-38,33,2,MN_INK);
-    mail_dot(c,x+38,33,2,MN_INK);
-    mail_label(c,5+section,x-19,33,3,MN_LIGHT);
-    mail_line(c,x-4,42,x+4,23,2,MN_LIGHT);
-    mail_label(c,5+SJ_MINE_SECTIONS,x+19,33,3,MN_LIGHT);
-    mail_round(c,x-42,47,85,30,4,MN_INK);
+    mail_rect(c,x-33,y+68,5,17,MN_INK);
+    mail_rect(c,x+29,y+68,5,17,MN_INK);
+    mail_round(c,x-50,y,101,74,10,MN_INK);
+    mail_round(c,x-46,y+4,93,66,6,MN(0x9e543b));
+    /* The route number has a dash. After departure the same board
+     * counts checkpoints with a slash, above the three fixed lamps. */
+    if (g->paused || (section==1 && g->mine.step<SJ_HZ)) {
+        room_tab(c,g->level,x,y+20);
+    } else {
+        mail_rect(c,x-41,y+6,83,3,MN(0xe49056));
+        mail_label(c,5+section,x-19,y+23,3,MN_LIGHT);
+        mail_line(c,x-4,y+32,x+4,y+13,2,MN_LIGHT);
+        mail_label(c,5+SJ_MINE_SECTIONS,x+19,y+23,3,MN_LIGHT);
+    }
+    mail_round(c,x-42,y+37,85,30,4,MN_INK);
     for (unsigned s=1;s<=SJ_MINE_SECTIONS;++s) {
         int lamp=x+((int)s-2)*27;
         bool done=s<section || g->won;
         uint16_t ink=done?MN_CYAN:s==section?MN_AMBER:MN(0x5c5376);
-        mail_round(c,lamp-11,51,23,4,2,ink);
-        mail_round(c,lamp-8,56,17,12,3,ink);
-        mail_round(c,lamp-9,69,19,4,2,ink);
+        mail_round(c,lamp-11,y+41,23,4,2,ink);
+        mail_round(c,lamp-8,y+46,17,12,3,ink);
+        mail_round(c,lamp-9,y+59,19,4,2,ink);
         if (done) {
-            mail_line(c,lamp-4,61,lamp-1,64,1,MN_INK);
-            mail_line(c,lamp-1,64,lamp+4,59,1,MN_INK);
-        } else if (s==section) mail_round(c,lamp-3,57,7,10,3,PO_PAPER);
+            mail_line(c,lamp-4,y+51,lamp-1,y+54,1,MN_INK);
+            mail_line(c,lamp-1,y+54,lamp+4,y+49,1,MN_INK);
+        } else if (s==section) mail_round(c,lamp-3,y+47,7,10,3,PO_PAPER);
     }
 }
 
 /* Clear one lamp per car, even if another car is crossing the same stone.
  * At the station only a complete crossing counts. */
-static void mine_training_lights(canvas_t c, const sj_game_t *g)
+static void mine_training_lights(canvas_t c, const sj_game_t *g, unsigned lost)
 {
     const sj_mine_t *m=&g->mine;
     int w=36*(int)g->count, left=(SJ_SIZE-w)/2;
@@ -670,13 +858,13 @@ static void mine_training_lights(canvas_t c, const sj_game_t *g)
         int x=left+w-18-36*(int)i;
         unsigned last=SJ_APPROACH+(i+sj_mine_route(g,m->section).length-1)*SJ_PITCH;
         bool passed=m->section==SJ_MINE_SECTIONS ? !!(g->ready&(1u<<i)) : m->step>last;
-        uint16_t light=m->rock&(1u<<i)?MN_HIT:passed?MN_CYAN:MN_NIGHT;
-        mail_dot(c,x,149,15,MN_INK);
-        mail_dot(c,x,149,12,light);
+        uint16_t light=(m->rock|lost)&(1u<<i)?MN_HIT:passed?MN_CYAN:MN_NIGHT;
+        mail_dot(c,x,149,17,MN_INK);
+        mail_dot(c,x,149,14,light);
         if (passed) {
             mail_line(c,x-6,149,x-2,153,2,MN_INK);
             mail_line(c,x-2,153,x+6,145,2,MN_INK);
-        } else mail_label(c,6+i,x,149,2,light==MN_HIT?MN_INK:mail_coats[i]);
+        } else mail_label(c,6+i,x,149,3,light==MN_HIT?MN_INK:mail_coats[i]);
     }
 }
 
@@ -737,8 +925,9 @@ static void mine_hook(canvas_t c, const sj_game_t *g, int y)
     }
     mail_round(c,cx-15,115,31,30,6,mail_coats[seat]);
     mail_label(c,6+seat,cx,130,3,MN_INK);
-    if (seat) mail_direction(c,cx+40,130,-1,light);
-    if (seat+1<g->count) mail_direction(c,cx-40,130,1,light);
+    unsigned pos=sj_mine_position(g,seat);
+    if (pos) mail_direction(c,cx+40,130,-1,light);
+    if (pos+1<g->count) mail_direction(c,cx-40,130,1,light);
     mail_rect(c,cx-59,150,118,5,MN_NIGHT);
     mail_rect(c,cx-59,150,118*m->hold/SJ_HOOK_TIME,5,m->hold<=SJ_HZ?MN_HIT:light);
     if (sj_mine_helpers(g,seat)) {
@@ -764,11 +953,159 @@ static void mine_lesson_gauge(canvas_t c, const sj_game_t *g, int beat)
         mail_rect(c,x-53+(dir>0?k:SJ_PRIME-1-k)*18,150,15,6,k<charge?MN_CYAN:MN_NIGHT);
 }
 
-static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus)
+/* Each hook belongs to a physical position, not the hat that occupied it
+ * on the previous stretch. A caught hook can still be a working pedal. */
+static void mine_link_card(canvas_t c,const sj_game_t *g,unsigned i,bool focus,bool ready)
 {
+    int x=mine_card_x(g,i);
+    unsigned keys=sj_mine_link_keys(g,i), sides=keys&(SJ_LEFT|SJ_RIGHT);
+    int charge=(g->mine.lean[i]&sides)?g->mine.press[i]:0;
+    mine_card_frame(c,g,x,focus?MN_AMBER:MN_INK);
+    mail_round(c,x-17,15,35,24,5,mail_coats[i]);
+    mail_label(c,6+i,x,27,3,MN_INK);
+    if (!keys) {
+        mail_line(c,x-9,56,x-3,62,3,MN_CYAN);
+        mail_line(c,x-3,62,x+9,49,3,MN_CYAN);
+    } else if (ready || !sides) {
+        if (ready) mail_round(c,x-17,41,35,34,6,MN_GO);
+        uint16_t ink=ready?MN_INK:MN_STEEL;
+        mine_chevron(c,x,47,1,10,ink);
+        mail_rect(c,x-2,49,5,19,ink);
+    } else {
+        mail_round(c,x-17,41,35,31,6,charge==SJ_PRIME?MN_CYAN:MN_AMBER);
+        bool both=sides==(SJ_LEFT|SJ_RIGHT);
+        for (int dir=-1;dir<=1;dir+=2) {
+            if (!(sides&(dir<0?SJ_LEFT:SJ_RIGHT))) continue;
+            int end=x+dir*(both?13:10);
+            mail_line(c,x-(both?0:dir*10),56,end,56,2,MN_INK);
+            for (int k=-1;k<=1;k+=2) mail_line(c,end,56,end-dir*7,56+k*8,2,MN_INK);
+        }
+        for (int k=0;k<SJ_PRIME;++k)
+            mail_rect(c,x-17+6*k,75,5,4,k<charge?MN_LIGHT:MN(0x584c75));
+    }
+}
+
+static void mine_link_cable(canvas_t c,int x,bool linked,bool ready,unsigned tick)
+{
+    int y=linked?220:ready?232+bob(tick/5):232;
+    uint16_t ink=linked?MN_CYAN:ready?MN_GO:MN_AMBER;
+    mail_rect(c,x-4,187,9,y-187,MN_INK);
+    mail_rect(c,x-1,187,3,y-187,ink);
+    mail_dot(c,x,187,8,MN_INK);
+    mail_dot(c,x,187,4,ink);
+    mail_dot(c,x,y,19,MN_INK);
+    if (linked) {
+        mail_dot(c,x,y,15,MN_CYAN);
+        mail_line(c,x-8,y,x-2,y+6,2,MN_INK);
+        mail_line(c,x-2,y+6,x+8,y-6,2,MN_INK);
+    } else if (ready) {
+        mail_dot(c,x,y,16,MN_GO);
+        mine_chevron(c,x,y-9,1,9,MN_INK);
+        mail_rect(c,x-2,y-8,5,18,MN_INK);
+    } else {
+        mail_line(c,x,y-9,x,y-1,2,ink);
+        mail_line(c,x,y-1,x+7,y+4,2,ink);
+        mail_line(c,x+7,y+4,x+3,y+10,2,ink);
+        mail_line(c,x+3,y+10,x-5,y+10,2,ink);
+        mail_line(c,x-5,y+10,x-9,y+3,2,ink);
+        mail_dot(c,x,y-9,5,ink);
+        mail_dot(c,x,y-9,2,MN_INK);
+    }
+}
+
+static void mine_link_caption(canvas_t c,const sj_game_t *g,unsigned focus,unsigned first,unsigned last,
+                              bool personal)
+{
+    bool trio=first+2==last;
+    unsigned keys=sj_mine_link_keys(g,focus);
+    unsigned ends=(1u<<first)|(1u<<last);
+    bool turn=(g->mine.linked&ends)!=0;
+    bool middle=turn && trio && !(g->mine.linked&(1u<<(first+1)));
+    const char *title=g->mine.section==2?"第二站  每组左车先接":
+                      g->count<=3?"商量谁先接  先接的领车":"商量谁先接  先接的换组";
+    const char *hint=trio?"中车向一侧压  绿灯点跳":"一人朝队友压  绿灯点跳";
+    if (!keys) {
+        title="本组已接好";
+        hint="看其他组的灯  帮忙报号";
+    } else if (turn) {
+        title=middle?"换手  接中车":"换手  接另一边";
+        hint=middle?"两端一起向内压  中车跳":"按住箭头  搭档绿灯点跳";
+    }
+    bool common=g->mine.section==2 && g->count>=4;
+    if (common && keys) {
+        title=middle?"共用吊轴  两端压中车":turn?"共用吊轴  换手回压":"共用吊轴  各组左车先接";
+        hint="每组都要压稳  绿灯再跳";
+    }
+    bool ready=!personal && sj_mine_link_ready(g,focus);
+    unsigned other=focus==sj_mine_seat(g,first)?last:first;
+    bool both=ready && !trio && sj_mine_link_ready(g,sj_mine_seat(g,other));
+    if (both) hint="只跳一人  另一人继续压";
+    else if (ready) hint=(g->players[focus].keys&SJ_JUMP)?"松开跳键  再点一次":"你的绿灯亮了  现在点跳";
+    else if (keys && g->mine.press[focus]==SJ_PRIME && (keys&g->mine.lean[focus]))
+        hint="继续压住  喊队友看绿灯";
+    if (personal && keys) {
+        bool call=false;
+        for (unsigned p=first;p<=last;++p) {
+            unsigned seat=sj_mine_seat(g,p);
+            if (seat!=focus && sj_mine_link_ready(g,seat)) call=true;
+        }
+        if (call) hint="压住别松  喊绿灯车跳";
+        else if (g->players[focus].keys&SJ_JUMP) hint="松开跳键  听到帽号再点";
+        else if (keys==SJ_JUMP) hint="搭档看灯  喊到你再跳";
+        else if (common) hint="各组压齐  给搭档报绿灯";
+        else if (keys&SJ_JUMP) hint="一人压住报号  另一人跳";
+        else hint="按箭头压住  给搭档报号";
+    }
+    mail_round(c,44,97,392,74,12,MN_INK);
+    ui_label(c,240,117,title,MN_LIGHT);
+    ui_label(c,240,151,hint,ready?MN_GO:PO_PAPER);
+}
+
+/* Separate beams make it clear which two or three cars share a winch.
+ * The returning rider's check stays below the live pedal instructions. */
+static void mine_transfer_view(canvas_t c,const sj_game_t *g,unsigned focus,bool personal)
+{
+    unsigned home=sj_mine_position(g,focus);
+    if (g->mine.section==2 && g->count>=4) {
+        int span=(g->count-1)*SJ_PITCH;
+        mail_rect(c,SJ_LEAD-span,180,span,15,MN_INK);
+        mail_rect(c,SJ_LEAD-span,184,span,7,MN_LIGHT);
+    }
+    for (unsigned first=0;first<g->count;) {
+        unsigned last=first+(g->count-first==3?2:1);
+        bool local=first<=home && home<=last;
+        int left=SJ_LEAD-(int)last*SJ_PITCH-19;
+        int width=(int)(last-first)*SJ_PITCH+39;
+        mail_round(c,left-3,177,width+6,21,6,MN_INK);
+        mail_round(c,left,180,width,15,4,local?MN_AMBER:MN_STEEL);
+        for (unsigned pos=first;pos<=last;++pos) {
+            unsigned i=sj_mine_seat(g,pos);
+            bool linked=(g->mine.linked&(1u<<pos))!=0;
+            bool ready=(!personal || i!=focus) && sj_mine_link_ready(g,i);
+            int x=g->players[i].x/SJ_SUB, y=SJ_RAIL-(linked?17:0);
+            mine_link_card(c,g,i,i==focus,ready);
+            mine_link_cable(c,x,linked,ready,g->tick);
+            if (linked) {
+                for (int d=-1;d<=1;d+=2)
+                    mail_line(c,x+10*d,231,x+21*d,y-35,2,MN_CYAN);
+            }
+            mine_wagon(c,g,i,i==focus,x,y);
+            if (i==focus) mine_marker(c,x,SJ_RAIL);
+        }
+        if (local) mine_link_caption(c,g,focus,first,last,personal);
+        first=last+1;
+    }
+}
+
+static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus, bool walkthrough, bool personal)
+{
+    bool hidden=personal && (g->level==SJ_MINE || g->level==SJ_RUNAWAY) && !g->mine.hung;
+    if (hidden) walkthrough=false;
+    bool directions=walkthrough || g->mine.hung || g->level==SJ_HEADROOM;
     int until, beat=sj_mine_beat(g,&until);
     sj_mine_feedback_t feedback=sj_mine_feedback(g,beat,until);
     bool intro=g->level==SJ_FIRST_RIDE;
+    unsigned rail=sj_mine_rail(g,beat,until);
     int rewind=intro && g->retry ? SJ_CRASH-(int)g->retry : 0;
     int distance=mine_origin(g,g->mine.section)+mine_pixels(g,g->mine.section,g->mine.step)
                  -mine_slide(rewind-30,SJ_CRASH-30,g->mine.step);
@@ -778,6 +1115,11 @@ static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus)
     mine_track(c,distance,grade);
     mail_rect(c,0,86,SJ_SIZE,8,MN_INK);
     mail_rect(c,0,89,SJ_SIZE,2,MN(0x675479));
+    if (sj_mine_transfer(g)) {
+        mine_transfer_view(c,g,focus,personal);
+        mine_sign(c,g);
+        return;
+    }
     /* The previous beams scroll off screen behind the last car while
      * the first beam of the new section approaches from the right. */
     for (unsigned s=1;s<=SJ_MINE_SECTIONS;++s) {
@@ -786,11 +1128,16 @@ static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus)
         if (first>SJ_SIZE+MN_STRIP) break;
         for (unsigned j=0;j<route.length;++j)
             mine_hurdle(c,first+(int)j*SJ_PITCH,sj_mine_tile(g,s,j),g,sj_mine_interval(g,s)==SJ_FAST_PITCH);
+        if (intro && s>=2) {
+            bool on=s==g->mine.section && rail && until<=SJ_RAIL_LEAD && rewind<30;
+            bool missed=on && (rail&g->mine.rock);
+            mine_weight_rail(c,first+SJ_PITCH,on&&!missed,missed);
+        }
     }
-    if (intro) mine_training_lights(c,g);
+    if (intro) mine_training_lights(c,g,feedback.rail_lost);
     if (g->mine.rotating) {
         mine_hoist(c,g,focus);
-        for (unsigned i=0;i<g->count;++i) mine_cue(c,g,i,0,until,i==focus,&feedback);
+        for (unsigned i=0;i<g->count;++i) mine_cue(c,g,i,0,until,focus,&feedback,directions,false);
         mine_sign(c,g);
         return;
     }
@@ -798,7 +1145,9 @@ static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus)
     for (unsigned i=0;i<g->count;++i) {
         int y=g->players[i].y/SJ_SUB+mine_slope(g->players[i].x/SJ_SUB,grade);
         if (i+1==g->mine.hung) y=mine_hang_y(&g->mine,y);
-        if (rewind && g->mine.section==SJ_MINE_SECTIONS && (g->mine.rock&(1u<<i)))
+        /* A jump on the shoe fails at takeoff, before physics raises the cart. */
+        if ((rail&g->mine.rock&(1u<<i)) && y>SJ_RAIL-17) y=SJ_RAIL-17;
+        if (rewind && g->mine.section==SJ_MINE_SECTIONS && (g->mine.rock&~rail&(1u<<i)))
             y+=mine_slide(rewind,23,47);
         height[i]=y+mine_slide(rewind-23,18,SJ_RAIL-y);
     }
@@ -814,9 +1163,17 @@ static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus)
     for (unsigned i=0;i<g->count;++i) {
         int action=until < -SJ_DUCK_RADIUS ? 0 : sj_mine_action(g,i,beat);
         if (!intro && !grade && !g->mine.hung) mine_spring(c,g,i,action,&feedback);
-        mine_cue(c,g,i,rewind>30?0:action,until,i==focus,&feedback);
+        mine_cue(c,g,i,rewind>30?0:action,until,focus,&feedback,directions,hidden && i==focus);
+        if ((rail&(1u<<i)) && rewind<30) {
+            int x=mine_card_x(g,i);
+            bool missed=g->mine.rock&rail;
+            uint16_t ink=missed?MN_HIT:until<=SJ_RAIL_LEAD?MN_GO:MN_CYAN;
+            mail_round(c,x-17,40,35,34,6,ink);
+            mine_rail_icon(c,x,56,MN_INK,ink);
+            if (until<=SJ_RAIL_LEAD) mine_rail_link(c,g,i,height,&feedback);
+        }
         if (intro && i==focus && action==3 && until<=SJ_MINE_CUE && until>SJ_LAST_JUMP &&
-            !g->players[i].queued && !g->mine.air[i] && !g->retry) {
+            !g->players[i].queued && !g->mine.air[i] && !g->retry && !(feedback.rail_to&(1u<<i))) {
             int x=g->players[i].x/SJ_SUB, y=SJ_RAIL-110+bob(g->tick/4);
             mail_dot(c,x,y,19,MN_INK);
             mail_dot(c,x,y,16,MN_AMBER);
@@ -824,10 +1181,19 @@ static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus)
             mail_rect(c,x-2,y-6,5,16,MN_INK);
         }
         if (i==focus) mine_marker(c,g->players[i].x/SJ_SUB,SJ_RAIL+mine_slope(g->players[i].x/SJ_SUB,grade));
-        if (g->retry && rewind<30) mine_impact(c,g,i);
+        if (g->retry && rewind<30 && !(rail&(1u<<i))) mine_impact(c,g,i);
     }
 
-    mine_preview(c,g,focus,beat);
+    if (walkthrough && !mine_show_order(g)) mine_preview(c,g,focus,beat,false);
+    if (hidden && !g->mine.step) {
+        mail_round(c,47,111,386,76,11,MN_INK);
+        ui_label(c,240,132,"问号是你  帮邻车报牌",MN_LIGHT);
+        ui_label(c,240,166,"喊帽号  再喊高跳小跳低头",PO_PAPER);
+    } else if (hidden && !mine_show_order(g)) {
+        unsigned pos=sj_mine_position(g,focus);
+        if (pos) mine_preview(c,g,sj_mine_seat(g,pos-1),beat,true);
+        if (pos+1<g->count) mine_preview(c,g,sj_mine_seat(g,pos+1),beat,true);
+    }
     if (sj_mine_lesson_stop(g)) mine_lesson_gauge(c,g,beat);
     if (g->mine.hung) mine_hook(c,g,height[g->mine.hung-1]);
     mine_sign(c,g);

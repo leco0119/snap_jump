@@ -5,6 +5,8 @@
 
 /* 4-2. The parcel travels in the enclosed conveyor below the two crews.
  * Distances are measured from the current loading end, in whole pixels. */
+enum { SW_CAMERA_TOP=SW_HEIGHT-SJ_SIZE-22 };
+
 static bool on_lower(const sj_game_t *g, const sj_player_t *p)
 {
     return (g->works.team&BIT(p-g->players))!=0;
@@ -13,6 +15,21 @@ static bool on_lower(const sj_game_t *g, const sj_player_t *p)
 static bool launching(const sj_works_t *w)
 {
     return w->stage==SW_WAIT || w->stage==SW_RETURN;
+}
+
+/* A rider cannot get off a hat if the closed piston is on one side
+ * and the shared camera is on the other. Leave the launch plate in view
+ * until both pairs of boots are on it. The lead crew can still pin the
+ * view by running too far ahead, in which case they must make room. */
+static bool launch_stack(const sj_game_t *g)
+{
+    if (g->works.stage!=SW_WAIT || g->works.misses) return false;
+    unsigned back=g->works.direction>0?SJ_LEFT:SJ_RIGHT;
+    for (unsigned j=0;j<g->count;++j) {
+        const sj_player_t *p=&g->players[j];
+        if (on_lower(g,p) && (p->keys&back) && sj_stacked_on_pad(g,j)) return true;
+    }
+    return false;
 }
 
 static void watch(sj_game_t *g)
@@ -24,7 +41,9 @@ static void watch(sj_game_t *g)
         int leading=g->players[i].x/SJ_SUB;
         if (w->direction*(leading-x)>0) x=leading;
     }
-    sj_works_camera(g,x,SW_HEIGHT-SJ_SIZE/2-14,SW_HEIGHT);
+    int focus=SW_SEND-SW_BOARD+SJ_SIZE/2-SJ_EDGE;
+    if (launch_stack(g) && sw_world(w,x)>focus) x=sw_world(w,focus);
+    sj_works_camera(g,x,SW_CAMERA_TOP+SJ_SIZE/2,SW_HEIGHT);
 }
 
 static void prepare_run(sj_game_t *g, int direction)
@@ -40,7 +59,7 @@ void sj_switch_init(sj_game_t *g)
 {
     g->width=SW_WIDTH;
     g->exit=SW_WIDTH-SW_SWITCH;
-    g->factory.camera_y=SW_HEIGHT-SJ_SIZE-14;
+    g->factory.camera_y=SW_CAMERA_TOP;
     prepare_run(g,1);
     for (unsigned i=0; i<g->count; ++i) {
         sj_player_t *p=&g->players[i];
@@ -102,7 +121,7 @@ static void plates(sj_game_t *g)
 {
     sj_works_t *w=&g->works;
     int start=w->misses ? SW_CATCH : SW_SEND-SW_BOARD;
-    int end=start+SW_BOARD;
+    int end=start+sw_launch_width(w);
     w->held=w->done=w->flags=0;
     for (unsigned i=0; i<g->count; ++i) {
         const sj_player_t *p=&g->players[i];
@@ -282,6 +301,15 @@ unsigned sj_switch_keys(const sj_game_t *g, unsigned i)
     unsigned back=w->direction>0?SJ_LEFT:SJ_RIGHT;
     int x=sw_world(w,p->x/SJ_SUB);
     bool lower=on_lower(g,p);
+    if (!lower && launch_stack(g)) {
+        int ahead=0;
+        for (unsigned j=0;j<g->count;++j) {
+            const sj_player_t *q=&g->players[j];
+            if (!on_lower(g,q) && (q->x-p->x)*w->direction>0) ++ahead;
+        }
+        int stop=SW_SEND-SW_BOARD+SJ_SIZE-2*SJ_EDGE-ahead*(SJ_BODY+2);
+        if (x>=stop) return x>stop+5?back:0;
+    }
     if ((!lower || !launching(w)) && x>=sw_end(lower)-SW_BOARD-SW_MARGIN)
         return park(g,i,x,forward,back);
     if (w->stage==SW_SWAP) return forward;
@@ -297,6 +325,8 @@ unsigned sj_switch_keys(const sj_game_t *g, unsigned i)
         return x>spot+10 ? back : x<spot+3 ? forward : 0;
     }
     if (lower && launching(w) && p->contact==SJ_SHOULDER && x>SW_SEND-SW_BOARD) return back;
+    if (lower && launching(w) && !w->misses && p->contact==SJ_AIR &&
+        p->vy>0 && p->vx*w->direction<0) return 0;
     bool jump=(w->flags&BIT(i)) && !(p->keys&SJ_JUMP);
     if (jump) {
         /* The shared camera can stop just over a gap while a human

@@ -18,7 +18,9 @@ static void freight_camera(sj_game_t *g)
         x=434;
         /* Both landings fit in one view. Keep the clutch, the passengers
          * and the teeth below them visible throughout the crossing. */
-        y=FR_MID;
+        /* Give the passengers waiting on the high pedal headroom below
+         * the jump pads. The bottom car and exposed teeth stay in view. */
+        y=FR_MID-40;
     } else {
         for (unsigned i=0;i<g->count;++i) {
             const sj_player_t *p=&g->players[i];
@@ -28,6 +30,13 @@ static void freight_camera(sj_game_t *g)
         x+=26;
     }
     sj_works_camera(g,x,y-102,FR_HEIGHT);
+    if (w->stage==FR_ROOF) {
+        /* The lead hat can reach step one before the camera settles. */
+        for (unsigned i=0;i<g->count;++i) {
+            int edge=g->players[i].y/SJ_SUB-156;
+            if (g->factory.camera_y>edge) g->factory.camera_y=edge;
+        }
+    }
 }
 
 void sj_freight_init(sj_game_t *g)
@@ -345,12 +354,21 @@ static unsigned freight_push_keys(const sj_game_t *g, unsigned i)
     return 0;
 }
 
+/* The cabin accepts a stack. The wall switches require separate boots.
+ * Step off towards the inside of the switch, then brake during the fall
+ * so the rider doesn't turn straight back onto the same hat. */
 unsigned sj_freight_keys(const sj_game_t *g, unsigned seat)
 {
     const sj_works_t *w=&g->works;
     const sj_player_t *p=&g->players[seat];
     int x=p->x/SJ_SUB;
     bool guard=(w->team&BIT(seat))!=0;
+    if (sj_stacked_on_pad(g,seat)) {
+        if (x>=FR_EXIT) return x>FR_ROOF_PAD+SJ_BODY/3 ? SJ_LEFT : SJ_RIGHT;
+        return x<FR_PEDAL_END-SJ_BODY/3 ? SJ_RIGHT : SJ_LEFT;
+    }
+    if (p->contact==SJ_AIR && p->vy>0 && w->stage>=FR_SORT && w->stage<=FR_PICKUP &&
+        ((x>=FR_EXIT && p->vx<0) || (x<FR_EDGE && p->vx>0 && w->stage<=FR_OUT))) return 0;
     switch (w->stage) {
     case FR_LOAD:
         return freight_push_keys(g,seat);

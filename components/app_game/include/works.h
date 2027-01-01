@@ -15,6 +15,8 @@ typedef struct {
 /* Requires SJ_SWITCH <= level <= SJ_FREIGHT. */
 const sj_works_room_t *sj_works_room(const sj_game_t *game);
 void sj_works_camera(sj_game_t *game,int focus_x,int focus_y,int height);
+/* True for a rider above a pedal that requires separate feet, never cargo. */
+bool sj_stacked_on_pad(const sj_game_t *game,unsigned seat);
 
 void sj_switch_init(sj_game_t *game);
 void sj_switch_step(sj_game_t *game);

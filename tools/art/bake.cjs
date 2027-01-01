@@ -63,15 +63,32 @@ asset('finish',215,60,0,0,box(0,0,215,24,yellow,4,ink,3)+times(17,i=>box(5+12*i,
   draw('M4 25Q110 65 213 25',ink,2)+times(9,i=>at(18+i*22,31+13*Math.sin(i*Math.PI/8),draw('M-7 0h14L0 12Z',ink,1.5,[mint,yellow,'#ff8f76'][i%3]),1,(4-i)*-4)));
 asset('flagpole',20,115,-10,-114,draw('M0-4V-105',ink,5)+dot(0,-105,6,yellow,ink,3)+box(-8,-7,16,8,ink,2));
 for(let j=0;j<3;j++) asset('flag'+j,64,44,-62,0,draw('M0 4Q-14 '+(j*5-5)+'-31 5T-59 5L-43 21-59 37Q-43 '+(40-j*4)+'-29 37T0 36Z',ink,3,yellow)+draw('M-32 19l8 7 12-13',ink,4));
-const hats=['M-18-30Q-18-51 0-51T18-30Z','M-17-30V-42Q-17-49-9-49H9Q17-49 17-42V-30Z','M-18-30L-14-43 0-52 14-43 18-30Z','M-17-30L-18-50-8-46Q0-51 8-46L18-50 17-30Z','M-18-30L-18-42-9-50H9L18-42 18-30Z','M-17-30L-13-49H13L17-30Z'];
-const digits=['M-4-42l4-2v10m-4 0h8','M-4-42q1-4 6-2t-2 6l-4 4h9','M-4-44h8l-5 5q7-2 5 3t-8 1','M2-33v-12l-7 8H5','M4-45h-8v5q10-3 8 4t-8 1','M3-45Q-5-46-4-36q2 5 8 2 4-7-7-5'];
+// Use all the space between the shoulder support strip and the visor.
+// The same high-contrast numbers appear on mine carts even when ducking.
+const hats=[
+  'M-18-27Q-18-52 0-52T18-27Z',
+  'M-17-27V-43Q-17-51-9-51H9Q17-51 17-43V-27Z',
+  'M-18-27L-14-45 0-52 14-45 18-27Z',
+  'M-17-27L-18-52-9-48Q0-53 9-48L18-52 17-27Z',
+  'M-18-27L-18-43-9-51H9L18-43 18-27Z',
+  'M-17-27L-13-51H13L17-27Z'
+];
+const digits=[
+  'M-4-41L1-44V-31M-4-31H5',
+  'M-5-41C-3-46 5-45 5-41C5-37 0-37-5-31H5',
+  'M-4-44H4L-1-38Q5-39 5-35C5-30 0-30-5-32',
+  'M3-31V-44L-6-35H6',
+  'M4-44H-4L-5-38C1-40 5-39 5-35Q5-29-5-32',
+  'M3-44Q-5-44-5-35C-5-29 5-29 5-35C5-40-2-40-5-36'
+].map(d=>draw(d,'#181731',3.6));
 for(const [i,c] of coats.entries()){
   for(const [j,arms] of ['M-14-19l-5 6m33-6 5 6','M-14-19l-7-7m35 7 7-7','M-14-19l-6 6m34-6 7-6'].entries()){
     const robot=draw(arms,ink,5)+box(-15,-34,30,26,c,9,ink,3)+box(-11,-26,22,13,ink,6)+
-      draw(hats[i],ink,3,c)+draw('M-18-30H18',ink,3)+draw(digits[i],ink,2.6);
+      draw(hats[i],ink,3,c)+draw('M-18-27H18',ink,3)+digits[i];
     asset('hero'+i+'_'+j,50,56,-25,-54,robot);
   }
 }
+digits.forEach((d,i)=>asset('number'+i,16,18,-8,-46,d));
 asset('eyes',17,9,-8,-5,draw('M-5-1v3M5-1v3',paper,3.6));
 asset('blink',19,7,-9,-4,draw('M-7 0h4M3 0h4',paper,2));
 asset('smile',20,8,-10,-4,draw('M-8 1q3-5 6 0M2 1q3-5 6 0',paper,2));

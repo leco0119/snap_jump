@@ -2,7 +2,7 @@
 #include "rules.h"
 #include <stdlib.h>
 
-enum { PADS = 6, STAMPED = 7 };
+enum { PADS = 6, STAMPED = 7, SEND_C = 3, CATCH_D = 4 };
 
 bool sj_is_mail(unsigned level)
 {
@@ -11,10 +11,16 @@ bool sj_is_mail(unsigned level)
 
 typedef struct { unsigned start, end; } route_t;
 
+bool sj_mail_cross(const sj_game_t *g)
+{
+    return g->level==SJ_MAIL_LINE && g->count>=4;
+}
+
 static route_t route(const sj_game_t *g, unsigned letter)
 {
     const route_t unused={0,0};
     if (!sj_is_mail(g->level) || letter>=SJ_LETTERS) return unused;
+    if (sj_mail_cross(g) && letter==1) return (route_t){PADS,1};
     if (g->level==SJ_MAIL_LINE) return letter ? unused : (route_t){1,PADS};
     if (g->level==SJ_MAIL_RETURN && g->mail.returning) return unused;
     if (g->level==SJ_MAIL && g->count<=3) {
@@ -43,7 +49,7 @@ unsigned sj_mail_end(const sj_game_t *g, unsigned letter)
 void sj_mail_init(sj_game_t *g)
 {
     g->mail.pos[0]=sj_mail_start(g,0);
-    if (g->level==SJ_FIRST_MAIL)
+    if (g->level==SJ_FIRST_MAIL || sj_mail_cross(g))
         for (unsigned i=1; i<SJ_LETTERS; ++i) g->mail.pos[i]=sj_mail_start(g,i);
 }
 
@@ -76,12 +82,11 @@ unsigned sj_mail_stop(const sj_game_t *g, unsigned letter)
     return 0;
 }
 
-unsigned sj_mail_owner(const sj_game_t *g, unsigned pad)
+static unsigned scheduled_owner(const sj_game_t *g, unsigned pad, unsigned round)
 {
-    if (!pad || pad>PADS) return g->count;
     unsigned seat=(pad-1)%g->count;
     /* Walk the swaps backwards from this slot to its original owner. */
-    for (unsigned r=g->mail.round; r; --r) {
+    for (unsigned r=round; r; --r) {
         unsigned pairs=sj_mail_pairs(g,r);
         for (unsigned p=1; p<PADS; ++p) {
             if (!(pairs&BIT(p-1))) continue;
@@ -91,6 +96,82 @@ unsigned sj_mail_owner(const sj_game_t *g, unsigned pad)
         }
     }
     return seat;
+}
+
+unsigned sj_mail_owner(const sj_game_t *g, unsigned pad)
+{
+    if (!pad || pad>PADS) return g->count;
+    if (sj_mail_cross(g) && g->count<6) {
+        if (pad==1 || pad==PADS) return pad==1 ? 0 : g->count-1;
+        return pad<=3 ? 1 : g->count-2;
+    }
+    unsigned seat=scheduled_owner(g,pad,g->mail.round);
+    /* Switch two hats, not two pads. The third exchange consequently starts
+     * from the actual middle positions, even on small crews with reused pads. */
+    if (g->mail.rescuer && g->mail.round>=2) {
+        unsigned winner=g->mail.rescuer-1, previous=scheduled_owner(g,CATCH_D,2);
+        if (seat==previous) return winner;
+        if (seat==winner) return previous;
+    }
+    return seat;
+}
+
+static unsigned urgent_letter(const sj_game_t *g)
+{
+    return g->count<=3 ? 0 : 1;
+}
+
+bool sj_mail_express(const sj_game_t *g)
+{
+    const sj_mail_t *m=&g->mail;
+    unsigned letter=urgent_letter(g);
+    if (g->level!=SJ_MAIL || m->round!=1 || m->swap!=2 ||
+        m->pos[letter]!=SEND_C || m->flight[letter]) return false;
+    /* A previous letter parked at D still owns its slot. A letter already
+     * flying out of D has released it, just as for an ordinary handoff. */
+    return !letter || m->pos[0]>CATCH_D || (m->pos[0]==CATCH_D && m->flight[0]);
+}
+
+/* The envelope falls from the C rack into the bag, then rebounds twice.
+ * Its centre is derived entirely from the remaining ticks, including on peers. */
+void sj_mail_bounce(const sj_game_t *g, int *x, int *y)
+{
+    enum { RACK_Y=208, HEIGHT=78 };
+    int t=SJ_EXPRESS_TIME-g->mail.bounce;
+    if (t<SJ_EXPRESS_DROP) {
+        *x=SJ_EXPRESS_X-SJ_MAIL_STEP/2+t*(SJ_MAIL_STEP/2)/SJ_EXPRESS_DROP;
+        *y=RACK_Y+(SJ_EXPRESS_Y-RACK_Y)*t*t/(SJ_EXPRESS_DROP*SJ_EXPRESS_DROP);
+    } else {
+        t=(t-SJ_EXPRESS_DROP)%SJ_EXPRESS_ARC;
+        *x=SJ_EXPRESS_X;
+        *y=SJ_EXPRESS_Y-4*HEIGHT*t*(SJ_EXPRESS_ARC-t)/(SJ_EXPRESS_ARC*SJ_EXPRESS_ARC);
+    }
+}
+
+static bool catcher(const sj_game_t *g, unsigned seat)
+{
+    return seat==sj_mail_owner(g,SEND_C) || seat==sj_mail_owner(g,CATCH_D);
+}
+
+static void intercept(sj_game_t *g)
+{
+    sj_mail_t *m=&g->mail;
+    if (!--m->bounce) return; /* Two misses. The letter never vacated C. */
+    if (m->bounce>2*SJ_EXPRESS_ARC) return; /* First drop into the sling. */
+    int x,y;
+    sj_mail_bounce(g,&x,&y);
+    /* Resolve simultaneous airborne contacts in favour of the receiver.
+     * A stationary tower and a third bystander cannot claim this delivery. */
+    for (unsigned pad=CATCH_D; pad>=SEND_C; --pad) {
+        unsigned seat=sj_mail_owner(g,pad);
+        const sj_player_t *p=&g->players[seat];
+        if (p->contact!=SJ_AIR || abs(p->x-UNIT(x))>UNIT(SJ_BODY+4) ||
+            p->y<UNIT(y-16) || p->y>UNIT(y+SJ_HAT+16)) continue;
+        m->rescuer=seat+1;
+        m->bounce=0;
+        m->pos[urgent_letter(g)]=CATCH_D;
+        return;
+    }
 }
 
 unsigned sj_mail_target(const sj_game_t *g, unsigned seat)
@@ -107,6 +188,7 @@ unsigned sj_mail_target(const sj_game_t *g, unsigned seat)
 
 unsigned sj_mail_spring(const sj_game_t *g)
 {
+    if (sj_mail_cross(g)) return 0; /* Two launchers can operate concurrently. */
     unsigned pad=g->mail.pos[0];
     return g->level==SJ_MAIL_LINE && pad<PADS && (pad&1u) &&
            !(g->mail.seals&BIT(pad-1)) ? pad : 0;
@@ -126,6 +208,13 @@ static int footprint(const sj_player_t *p)
 
 static int assigned(const sj_game_t *g, unsigned seat)
 {
+    if (sj_mail_cross(g) && g->count==4 && !g->lift) {
+        const sj_player_t *p=&g->players[seat];
+        if (p->contact==SJ_GROUND) {
+            if (seat==0 && p->x<=UNIT(SJ_HIGH_EDGE)) return 1;
+            if (seat==3 && p->x>=UNIT(SJ_SIZE-SJ_HIGH_EDGE)) return PADS;
+        }
+    }
     int pad=footprint(&g->players[seat]);
     if (g->mail.swap==1) return (unsigned)pad==sj_mail_target(g,seat) ? pad : 0;
     if (g->level==SJ_FIRST_MAIL && (unsigned)pad>g->count) return 0;
@@ -147,11 +236,13 @@ static void center_idle(sj_game_t *g, unsigned seat)
     sj_player_t *p=&g->players[seat];
     if (p->keys || p->queued || p->vx || p->vy || ((g->mail.armed|g->mail.release)&BIT(seat))) return;
     int center;
-    if (g->level==SJ_MAIL && g->count==PADS && p->support>=0 && sj_mail_pad(g,p->support)) {
+    if (((g->level==SJ_MAIL && g->count==PADS) || sj_mail_cross(g)) &&
+        p->support>=0 && sj_mail_pad(g,p->support)) {
         center=g->players[p->support].x;
     } else {
         int pad=assigned(g,seat);
         if (!pad) return;
+        if (!footprint(p)) return; /* Keep the solo high net extended at the rim. */
         center=UNIT(SJ_MAIL_FIRST+(pad-1)*SJ_MAIL_STEP);
     }
     if (p->x==center) return;
@@ -178,12 +269,22 @@ void sj_mail_cancel(sj_game_t *g, unsigned seat)
     g->players[seat].keys=g->players[seat].queued=0;
 }
 
+static unsigned passenger(const sj_game_t *g, unsigned pad)
+{
+    if (!sj_mail_cross(g)) return pad && pad==sj_mail_spring(g) ? pad+1 : 0;
+    const sj_mail_t *m=&g->mail;
+    if ((pad==1 || pad==PADS) && !(m->seals&BIT(pad-1))) return pad==1 ? 2 : 5;
+    if ((pad==3 || pad==4) && !m->high && m->pos[0]==3 && m->pos[1]==4)
+        return 7-pad;
+    return 0;
+}
+
 /* Decide between jumping and holding a net only on the rising edge. Carrying
  * a held jump across a landing never turns it into a catch. */
 void sj_mail_keys(sj_game_t *g, unsigned seat, unsigned mask)
 {
     sj_mail_t *m=&g->mail;
-    if (m->returning || m->swap==1) return;
+    if (m->returning || m->swap==1 || (m->bounce && catcher(g,seat))) return;
     sj_player_t *p=&g->players[seat];
     unsigned bit=BIT(seat);
     if (mask&(SJ_LEFT|SJ_RIGHT)) {
@@ -197,6 +298,16 @@ void sj_mail_keys(sj_game_t *g, unsigned seat, unsigned mask)
         }
     } else if (m->armed&bit) {
         if (m->net[seat]==SJ_NET_TICKS) m->release|=bit;
+        else if (m->net[seat] && g->level==SJ_MAIL_LINE) {
+            unsigned dest=passenger(g,sj_mail_pad(g,seat));
+            if (dest) {
+                sj_player_t *top=&g->players[sj_mail_owner(g,dest)];
+                /* Motion consumes one tick on this frame. Never enqueue a
+                 * throw, detach the rider or inhibit their next input. */
+                if (top->contact==SJ_SHOULDER && top->support==(int)seat)
+                    top->recoil=SJ_RECOIL+1;
+            }
+        }
         fold(m,seat);
     }
 }
@@ -204,21 +315,24 @@ void sj_mail_keys(sj_game_t *g, unsigned seat, unsigned mask)
 /* A full net on an unlit spring throws the next courier, never the letter.
  * From shoulder height the arc takes 77 ticks to reach the ground. Aim at
  * the next pad but allow steering, collisions and a missed switch. */
-static void launch(sj_game_t *g, unsigned pad)
+static void launch(sj_game_t *g, unsigned pad, unsigned dest)
 {
-    unsigned rider=sj_mail_owner(g,pad+1);
+    unsigned rider=sj_mail_owner(g,dest);
     sj_player_t *p=&g->players[rider];
     if (p->contact!=SJ_SHOULDER || p->support!=(int)sj_mail_owner(g,pad)) return;
-    int target=UNIT(SJ_MAIL_FIRST+(int)pad*SJ_MAIL_STEP);
-    p->vx=(target-p->x+38)/77;
+    int target=UNIT(SJ_MAIL_FIRST+((int)dest-1)*SJ_MAIL_STEP);
+    int sign=dest>pad ? 1 : -1;
+    p->vx=(target-p->x+38*sign)/77;
     p->vy=-SJ_SPRING_SPEED;
-    p->face=1;
+    p->face=sign;
     p->short_jump=true;
     p->contact=SJ_AIR;
     p->support=-1;
     p->queued=p->grace=p->landing=0;
     g->mail.launched|=BIT(rider);
 }
+
+#include "cross_mail.inc"
 
 static void check_switch(sj_game_t *g)
 {
@@ -259,9 +373,13 @@ static void relay(sj_game_t *g)
         if (m->net[i]==SJ_NET_TICKS) receiving|=BIT(pad);
     }
     m->release=0;
+    if (sj_mail_cross(g)) {
+        cross_relay(g,sending,receiving);
+        return;
+    }
     unsigned spring=sj_mail_spring(g);
     if (spring) {
-        if (sending&BIT(spring)) launch(g,spring);
+        if (sending&BIT(spring)) launch(g,spring,spring+1);
         return;
     }
     for (unsigned i=0; i<SJ_LETTERS; ++i) {
@@ -272,15 +390,27 @@ static void relay(sj_game_t *g)
         }
         receiving&=~BIT(pad);
     }
+    bool express=sj_mail_express(g);
     for (unsigned i=0; i<SJ_LETTERS; ++i) {
+        if (m->bounce && i==urgent_letter(g)) {
+            intercept(g);
+            continue;
+        }
         unsigned pad=m->pos[i], end=sj_mail_end(g,i);
         if (!pad || pad==STAMPED) continue;
-        unsigned next=pad+1;
+        unsigned next=sj_mail_destination(g,i);
         if (m->flight[i]) {
-            if (!--m->flight[i]) m->pos[i]=pad==end ? STAMPED : next;
-        } else if (pad!=sj_mail_stop(g,i) && (sending&BIT(pad)) &&
-                   (pad==end || (receiving&BIT(next)))) {
-            m->flight[i]=SJ_FLIGHT;
+            if (!--m->flight[i]) m->pos[i]=next;
+        } else if (pad!=sj_mail_stop(g,i) && (sending&BIT(pad))) {
+            if (pad==end || (receiving&BIT(next))) {
+                if (next==pad+2) m->high|=BIT(pad/2);
+                m->flight[i]=SJ_FLIGHT;
+            }
+            else if (express && i==urgent_letter(g)) {
+                m->bounce=SJ_EXPRESS_TIME;
+                fold(m,sj_mail_owner(g,SEND_C));
+                fold(m,sj_mail_owner(g,CATCH_D));
+            }
         }
     }
     /* Short Express routes wait for a stamp. Full routes overlap at C. */
@@ -316,7 +446,7 @@ void sj_mail_step(sj_game_t *g)
         return;
     }
     if (!g->lift) {
-        if (m->launched) check_switch(g);
+        if (m->launched && !sj_mail_cross(g)) check_switch(g);
         relay(g);
         if (exchange_due(g)) {
             ++m->round;
@@ -327,7 +457,9 @@ void sj_mail_step(sj_game_t *g)
         for (unsigned i=0; i<SJ_LETTERS; ++i)
             if (sj_mail_end(g,i) && g->mail.pos[i]!=STAMPED) return;
         if (g->level==SJ_MAIL_RETURN) {
+            uint8_t gear=m->parcel.gear;
             g->mail=(sj_mail_t){.returning=true};
+            m->parcel.gear=gear;
             sj_parcel_init(g);
             return;
         }
@@ -335,6 +467,8 @@ void sj_mail_step(sj_game_t *g)
         for (unsigned i=0; i<g->count; ++i) fold(&g->mail,i);
     }
 
+    /* A fast pair can stamp before the central passenger lands. */
+    if (sj_mail_cross(g) && m->launched) cross_lamps(g);
     /* After the last stamp every pad becomes an unassigned finish tile. */
     g->ready=0;
     for (unsigned i=0; i<g->count; ++i) {

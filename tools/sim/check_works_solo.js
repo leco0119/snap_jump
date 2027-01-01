@@ -13,6 +13,8 @@ async function main(url) {
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     await page.goto(url);
     await page.waitForFunction(()=>state?.level===1 && state.count===2 && !state.cleared);
+    // Jump highlights are a detailed-help affordance.
+    await page.locator('#helpLevels button').last().click();
     const press=key=>page.keyboard.press(key,{delay:45});
     const levels=page.locator('#levels button');
     assert.equal(await levels.count(),16);
@@ -61,7 +63,8 @@ async function main(url) {
           if(k!==4)dir=way;
           if(f.edge<=105||team&&f.misses&&(k===2||!k))dir=f.cue&1?'a':f.cue&2?'d':'';
         }else if(level===15){
-          if(!f.timer)dir=team && k%2===0?back:!team && f.speed<0?'':way;
+          if(k===4)dir=f.cue&1?'a':f.cue&2?'d':'';
+          else if(!f.timer)dir=team && k%2===0?back:!team && f.speed<0?'':way;
         }else{
           if(!k||k===6||k===1&&p.x<412)dir='d';
           if(k>=2&&k<=5)dir=f.cue&1?'a':f.cue&2?'d':'';

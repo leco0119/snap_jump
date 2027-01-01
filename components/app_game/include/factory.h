@@ -69,3 +69,11 @@ static inline unsigned fg_pads(const sj_game_t *g)
 {
     return g->count-g->count/2;
 }
+
+/* Only a misloaded blue car needs a way out of the deep shaft. */
+static inline bool fg_return_spring(const sj_game_t *g)
+{
+    const sj_factory_t *f=&g->factory;
+    return g->level==SJ_FACTORY && f->phase==SJ_LOAD && f->box_x==FG_SLOT &&
+           sj_total(f->right)>fg_pads(g);
+}

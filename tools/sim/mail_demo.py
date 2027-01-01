@@ -43,10 +43,13 @@ def line_moves(count, pads):
     return {i + 1: pads[i] + pads[i + count] for i in range(len(pads) - count)}
 
 
-def script(count, level=7):
+def script(count, level=7, *, outbound=False, skip=0):
     """Return immutable (seat masks, caption) frames for the simulator's demo."""
     if count not in RELAY or level not in (5, 6, 7, 8):
         raise ValueError("Choose two to six players and a Post Office level (5–8)")
+    if level == 6 and count >= 4:
+        import cross_demo
+        return cross_demo.script(count)
     rows = []
     keys = [0] * count
     owners = list(range(count))
@@ -174,11 +177,30 @@ def script(count, level=7):
     outward = beats(count, level)
     for beat, routes in enumerate(outward, 1):
         if level == 6 and beat in (1, 3, 5):
-            spring(routes[0])
+            if count == 3 and beat == 5 and skip & 2:
+                # D was bypassed. Give the sender a lift directly onto
+                # E's shoulder instead of running to F and jumping back.
+                jump("C", RIGHT, 23, 35, "D 没接信，改接从 C 跳来的队友")
+                keys[seat("D")] = RIGHT
+                hold(12, "把队友托到 E 旁边")
+                keys[seat("D")] = 0
+                hold(6, "站稳，准备换肩")
+                jump("C", RIGHT, 11, 51, "3 号换到 2 号的帽子上")
+                keys[seat("D")] = LEFT
+                hold(12, "1 号回 D 站稳")
+                keys[seat("D")] = 0
+                keys[seat("E")] = 0
+                hold(88, "最后一跳，直接弹向 F")
+            else:
+                spring(routes[0])
         if level == 8 and beat == len(outward):
             # Hold E over the reversal to check cancellation of the old net.
             keys[seat("E")] = JUMP
-        transfer(routes, "三对同时交接　" if count == 6 and len(routes) == 3 and beat == 5 else "")
+        if level == 6 and count == 3 and beat <= 4 and skip & (1 << ((beat-1)//2)):
+            if beat % 2:
+                transfer(("AC" if beat == 1 else "CE",), "前方已架好网，越站直送　")
+        else:
+            transfer(routes, "三对同时交接　" if count == 6 and len(routes) == 3 and beat == 5 else "")
 
         if level == 7 and beat == 1:
             exchange()
@@ -186,21 +208,26 @@ def script(count, level=7):
             cross_again(MIDDLE[count], right_jumps=True)
         if level == 7 and beat == len(outward) - 2:
             cross_again(FINAL[count], right_jumps=False)
-        if beat in moves:
+        if beat in moves and not (level == 6 and count == 3 and beat == 3 and skip & 2):
             run_ahead(moves[beat])
         if level == 7 and count == 6 and beat == 4:
-            # Three nets are missing at once. The same three letters must
-            # remain available for a simultaneous retry on beat five.
+            # A and E try an early release. Keep C's net up for the safe
+            # route: releasing the winged letter here would start a rescue.
             keys[seat("A")] = JUMP
             jump("BDF", LEFT, 23, 38, "1、3、5 号跳上搭档的帽子，暂时离开邮垫")
-            keys[seat("A")] = keys[seat("C")] = keys[seat("E")] = 0
-            hold(30, "三人都没接，信留在 A、C、E")
+            keys[seat("A")] = keys[seat("E")] = 0
+            hold(30, "A、E 早松，普通信留下。C 先兜住急件")
             jump("BDF", RIGHT, 23, 45, "1、3、5 号借肩跳回 B、D、F，再张网")
 
     if level == 8:
+        if outbound:
+            return tuple(rows)
+        if count >= 3:
+            import reel_demo
+            return reel_demo.script(count)
         from parcel_demo import return_script
 
-        rows.extend(return_script(count))
+        rows.extend(return_script(count, len(rows)))
     else:
         hold(30, "全员站稳，邮件全部送达")
     return tuple(rows)

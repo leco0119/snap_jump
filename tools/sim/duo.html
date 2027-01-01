@@ -78,11 +78,8 @@ canvas{display:block;width:100%;aspect-ratio:1;background:#91dfeb}
 .notice.briefly{inset:10% 9% auto;background:var(--ink);border-radius:13px;border:2px solid var(--paper);padding:8px 0;font-size:16px}
 .bindings{font:700 12px/1.2 system-ui;color:#d4dff0;white-space:pre;
   border-left:1px solid #ffffff4d;padding-left:8px}
-.guide .pad-layout{flex-shrink:0}
-@container(max-width:950px){.guide .pad-layout>span{display:none}}
 @container(max-width:850px){
   .guide{flex-wrap:wrap;gap:8px 12px}
-  .guide .pad-layout{order:1;margin-left:auto}
   .guide .brief{order:2;flex-basis:100%;border:0;padding:0}
 }
 .detail{margin:11px 4px 0;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;user-select:text}
@@ -153,8 +150,6 @@ canvas{display:block;width:100%;aspect-ratio:1;background:#91dfeb}
   .head b,.action,.notice.briefly{font-size:12px}
   .badge{transform:scale(.83);margin-left:-3px}
   .guide #levels{flex-basis:100%}
-  .guide .pad-layout{margin:0;width:100%;justify-content:space-between}
-  .guide .pad-layout>span{display:block}
   .stage{grid-template-columns:1fr}
   .notice{font-size:15px}
   .line{gap:8px;flex-wrap:wrap}
@@ -317,7 +312,7 @@ const views = ports.map((port,i)=>{
           ctx:canvas.getContext('2d',{alpha:false}),held,mask:0,
           url:'http://127.0.0.1:'+port+'/api/v1/',sending:Promise.resolve(),state:null,failedUntil:0};
 });
-mountLayout($('.guide'),release);
+mountHelp($('.brief .line'),update);
 mountStages($('#levels'),command);
 $('#pause').onclick=()=>command(3);
 $('#demo').onclick=()=>command(views[0].state?.demo?4:86);
@@ -456,9 +451,9 @@ function change(i,source,bit,cancel=false){
   }else view.held.delete(source);
   let mask=0;
   for(const value of view.held.values())mask|=value;
+  paintPad(view.buttons,view.held,mask);
   if(view.mask===mask)return;
   view.mask=mask;
-  for(const btn of view.buttons)btn.classList.toggle('down',!!(mask&Number(btn.dataset.bit)));
   post(view,'input',cancelSeat?{cancel:true}:{mask});
 }
 function release(){
@@ -495,12 +490,14 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 function action(s,i){
+  if(s.meadow?.stage)return sceneSeat(s,i);
   if(s.mine)return mineStatus(s,i);
   const p=s.players[i], bit=1<<i;
   if(s.wet&bit)return '落水';
   if(s.falling&bit)return '失足';
   if(s.ready&bit)return '已到终点';
-  if(s.mail&&(s.mail.box||s.mail.swap===1||s.mail.launched&bit))return mailStatus(s,i);
+  if(s.mail&&(s.mail.box||onReel(s.mail.reel,i)||(s.mail.cross&&!s.unlocked)||s.mail.swap===1||s.mail.launched&bit||
+      (s.mail.spring&&(s.mail.owners[s.mail.spring-1]===i||s.mail.owners[s.mail.spring]===i))))return mailStatus(s,i);
   if(p.support>=0)return '搭在 '+(p.support+1)+' 号肩上';
   const rider=s.players.findIndex(player=>player.support===i);
   if(rider>=0)return '托着 '+(rider+1)+' 号';
@@ -516,14 +513,15 @@ function action(s,i){
 function groupHint(s){
   const left=weight(s.plate), right=weight(s.far);
   if(s.ready)return '已到终点 '+weight(s.ready)+'/'+count+'。先到的人靠右站，给队友留出位置。';
-  if(s.level===1)return '按住 →，到岸边点 ↑。每个人都要自己跳，过沟后给队友让位。';
+  if(s.level===1)return '按住 →，到岸边点上方任一 ↑。每个人都要自己跳，过沟后给队友让位。';
   if(s.level===2){
     if(s.unlocked)return '台阶已升起，最后一人先跳到矮阶，再向右跳上长板。';
     if(left>=count-1)return '重量够了，松开方向键，等矮阶升起。';
     return '在墙脚搭肩上墙，长板还差 '+(count-1-left)+' 人。先上去的往右靠。';
   }
   if(s.level===3){
-    if(right>=far)return '右板已满，守住右板等左岸的队友过桥，再一起去终点。';
+    if(!s.unlocked&&right>=far)return left<near?'留够人守右板，派人沿桥回左板。':'两边都松开方向键，等桥下亮勾。';
+    if(right>=far)return '右板已满，守住右板等左岸的队友过桥，再一起去码头。';
     if(left<near)return '左板还差 '+(near-left)+' 人。可以搭肩，塔底踩板就算整塔的重量。';
     if(left===near)return '左板刚好够重。等队友补位后再过桥，守板的人先别跳。';
     return '留 '+near+' 人守左板，右板还需 '+(far-right)+' 人。两岸都缺重就会断桥。';
@@ -537,6 +535,8 @@ function groupHint(s){
   return '两组都站稳，等风车启动后再走。';
 }
 function hint(s){
+  const brief=shortHelp(s);
+  if(brief)return brief.join(' · ');
   if(s.mine&&(!s.demo||s.retry||s.phase==='won'||s.mine.rotating||mineSaved))return mineHint(s);
   if(s.demo)return '演示中　'+s.demo;
   if(s.phase==='paused')return (group?'全队已暂停。':'两边都暂停了。')+'按 P 继续游戏。';
@@ -546,9 +546,10 @@ function hint(s){
   if(s.level===1&&s.retry)return '一起从起点出发。跑到岸边再跳，落地后松开方向键。';
   if(s.retry||s.falling)return '有人失足了。守板的人要等队友走到对岸再松脚。';
   if(group)return groupHint(s);
-  if(s.level===1)return '按住右下角的 →，到岸边点中间的 ↑。两个人都要亲自跳过两道沟。';
+  if(s.level===1)return '按住右下角的 →，到岸边点左上角或右上角的 ↑。每个人都要亲自跳过两道沟。';
   if(s.level===2)return s.unlocked?'最后一人先跳上矮阶，再向右跳上长板。':'一人到墙边站稳，队友跳上帽子，再向右跳到长板上。';
   if(s.level===3){
+    if(!s.unlocked&&s.far)return s.plate?'两边都松开方向键，等桥下亮勾。':'留一人在右板，另一人回左板站稳。';
     if(s.far)return '右岸队友先别动，等另一人过桥。碰到队友就跳过去。';
     if(s.plate)return '一人守住左板，另一人走到右板站稳。桥上还有人时，守板的人别跳！';
     return '一起踩左板，一人先过桥。也可以让 2 号起跳后轻点 →，搭上 1 号的肩。';
@@ -558,6 +559,10 @@ function hint(s){
   return s.bridge?'高台上的人别动，另一人过下桥，踩住右板。':'在黄色标记上搭肩。站到队友头上后，原地再跳一次，登上高台。';
 }
 function meter(s){
+  if(s.meadow?.stage){
+    const [gauges,status]=sceneMetrics(s);
+    return status+'　'+gauges.map(([name,current,max])=>name+' '+current+'/'+max).join('　');
+  }
   if(s.mine){
     const m=s.mine;
     return mineSection(m)+'　矿灯 '+mineLights(s)+'/'+mineSections.length+'　'+
@@ -567,16 +572,23 @@ function meter(s){
     const m=s.mail;
     if(m.box){
       const b=m.box;
-      return '包裹 ← A　过杆 '+(b.leg+b.gate)+'/'+b.legs+'　'+(b.mode===4?'已送达':b.mode===3?'重新搭肩':
+      return (m.reel?reelLabel(m.reel):'包裹 ← A')+'　接稳 '+(b.leg+b.gate)+'/'+b.legs+'　'+(b.mode===4?'已送达':b.mode===3?'重新搭肩':
+        (b.mode===5||b.swing)?hookTrip(b):
+        b.mode===7?'落肩 · 待站稳':
         (b.base+1)+' 号托 '+(b.top+1)+' 号');
     }
+    if(m.cross)return (s.unlocked?'全员集合':crossLabel(m))+'　开关 '+weight(m.seals)+'/3　投箱 '+m.pos.filter(p=>p===7).length+'/2';
+    if(trioPass(m)&&!m.spring)return pads[m.pos[0]]+' → '+pads[m.dest[0]]+'　开关 '+weight(m.seals)+'/3';
+    if(m.bounce)return '急件弹起　'+(m.owners[2]+1)+'、'+(m.owners[3]+1)+' 号可以接';
     if(m.swap===1)return '第 '+m.round+' 次换位　已就位 '+swappedCount(s)+'/'+s.count;
-    const phase=s.level===6?'开关 '+weight(m.seals)+'/3　已投 ':s.level===7?exchangePreview(m)+'　已投 ':s.level===8?'去信 → ':'已投 ';
+    const phase=m.reel?reelLabel(m.reel)+'　去信 → ':s.level===6?'开关 '+weight(m.seals)+'/3　已投 ':s.level===7?exchangePreview(m)+'　已投 ':s.level===8?'去信 → ':'已投 ';
     return phase+m.pos.filter(p=>p===7).length+'/'+m.end.filter(Boolean).length+
       '　飞行 '+m.flight.filter(Boolean).length+'　张网 '+m.net.filter(t=>t===m.net_ticks).length+'/'+s.count;
   }
   const left=weight(s.plate),right=weight(s.far);
   if(s.phase==='won')return '全员到达！';
+  if(s.level===3&&!s.retry&&!s.falling)return '左板 '+left+'/'+near+'　右板 '+right+'/'+far+
+    '　'+(s.unlocked?'门已开':s.charge?'接通中':s.bridge?'桥通 · 门锁':'桥已收起');
   if((s.falling||s.retry)&&(!group||s.level<3))return s.retry?'落水重试':'断桥失足';
   if(s.level===1)return '窄沟 '+weight(s.crossed)+'/'+count+'　风铃 '+weight(s.bells)+'/'+count;
   if(group){
@@ -586,7 +598,6 @@ function meter(s){
     return (s.level===3?'左板 ':'高台 ')+left+'/'+near+'　右板 '+right+'/'+far+'　'+status;
   }
   if(s.level===2)return '长板 '+left+' 人　'+(s.unlocked?'矮阶已升起':'等待接应');
-  if(s.level===3)return '左板 '+left+' 人　右板 '+right+' 人　'+(s.bridge?'桥已接通':'桥已收起');
   return '高台 '+left+' 人　右板 '+right+' 人　'+(s.deck?'上桥接通':s.bridge?'下桥接通':'等待开桥');
 }
 function update(){
@@ -639,15 +650,14 @@ function update(){
   text($('#reset span'),s.mine?'整关重开':'重开');
   attr($('#reset'),'title',s.mine?'R 从第 1 段重开，重置本关矿灯':'重开本关');
   attr($('#demo'),'title',s.mine?.intro?'演示 3-1 错峰试跳、双石和全列进站':
-    s.level===10?'演示 3-2 过灯、借力和躲棚':s.level===12?'演示 3-4 下坡、断轨和车尾救援':
+    s.level===10?'演示 3-2 过灯、借力和躲棚':s.level===12?'演示 3-4 接钩、换位和车尾救援':
     s.mine?'演示 3-3 压错边、自动重试和连续换手':
     s.mail?'演示 '+stage.label+'「'+stage.name+'」':'演示 1-3 的搭肩、承重和断桥');
-  text($('h2'),(s.mine?'疯狂矿山 · ':s.mail?'云端邮局 · ':'')+stage.name);
+  text($('h2'),s.meadow&&s.level>1?stage.label+' · '+sceneName(s):(s.mine?'疯狂矿山 · ':s.mail?'云端邮局 · ':'')+stage.name);
   text($('#meter'),meter(s));
   $('#meter').classList.toggle('fail',!!(s.retry||s.falling));
-  const resumed=s.mine?'已重连，重新按键。'+mineHint(s):
-    s.mail?'已重连，进度已保留。'+mailHint(s):'已重连，按键已清空。请重新按下操作键。';
-  text($('#tip'),performance.now()<restoredUntil&&!blocked?resumed:hint(s));
+  const prefix=performance.now()<restoredUntil&&!blocked?'已重连，请重新按键。':'';
+  text($('#tip'),prefix+hint(s));
   const paused=s.phase==='paused', won=s.phase==='won';
   $('#pause').hidden=won;
   text($('#pause span'),paused?'继续':'暂停');
@@ -668,7 +678,11 @@ async function frame(i,seq){
   return {state,response};
 }
 function show(view,i,s,image){
-  if(i===0&&(mineChanged(s,view.state)||mailChanged(s,view.state)))release();
+  if(i===0){
+    const changed=sceneChanged(s,view.state);
+    if(mineChanged(s,view.state)||mailChanged(s,view.state)||(changed&&s.level!==3))release();
+    if(changed&&s.meadow.stage)highlightScene($('h2'));
+  }
   if(s.level!==view.state?.level){
     labelPad(view.buttons,!!s.mine,!!s.mine?.intro);
     view.find('.bindings').title=s.mine?.intro?'只需按跳键':s.mine?'向左低头、跳跃、向右低头':'向左、跳跃、向右的键盘按键';
@@ -688,7 +702,7 @@ function show(view,i,s,image){
   view.state=s;
   text(view.step,'第 '+s.seq+' 步 · '+s.state_hash);
   text(view.action,action(s,i));
-  const message=s.error?'同步异常':s.phase==='paused'?'已暂停':s.phase==='won'?'一起过关！':s.retry&&!s.mine?'落水了，全队重来':'';
+  const message=s.error?'同步异常':s.phase==='paused'?'已暂停':s.phase==='won'?'一起过关！':s.retry&&!s.mine?(s.meadow?.stage?'落水了，本段重试':'落水了，全队重来'):'';
   note.hidden=!message;
   note.classList.toggle('briefly',!!s.retry||s.phase==='won');
   text(note,message);

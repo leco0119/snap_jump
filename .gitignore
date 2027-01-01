@@ -39,6 +39,7 @@ node_modules/
 !.env.example
 *.key
 *.pem
+/radio_pair.local.h
 
 # Editors and operating systems
 .idea/

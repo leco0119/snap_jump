@@ -170,11 +170,63 @@ static void fr_loader(canvas_t c,const sj_game_t *g)
     fr_wall(c,right,y,94);
     if (w->stage==FR_LOAD) {
         fg_force(c,g,(fg_force_t){w->held,w->done},(int)g->count/2,cx,cy-FR_CRATE);
-        for (int j=0;j<2;++j) fg_arrow(c,cx+1+j*24,low+45,8,0,FG_YELLOW);
     } else {
-        fg_indicators(c,slot-89,y+49,g->count,sj_total(w->done),FG_ORANGE);
+        /* The platform fascia is under the jump key at the lower stop. */
+        fg_indicators(c,187,32,g->count,sj_total(w->done),FG_ORANGE);
         fg_arrow(c,slot-169,y-97+bob(g->tick/5),0,-10,FG_YELLOW);
     }
+}
+
+/* Hats point back to the landing, squares count the load including
+ * shoulder riders. They share one line on the moving fascia so even the
+ * lowest stop stays above the thumb. Extra waiting hats extend right,
+ * away from the gear on the left. */
+static void fr_manifest(canvas_t c,const sj_game_t *g,int center,int car,unsigned seats)
+{
+    unsigned waiting=fr_waiting(g);
+    unsigned aboard=sj_total(g->works.done);
+    int count=(int)sj_total(waiting);
+    int width=24*(int)seats+8+(waiting?20+25*count:0);
+    int x=center-width/2, y=car+13;
+    if (x<center-87) x=center-87;
+    if (x+width>SJ_SIZE-4) x=SJ_SIZE-width-4;
+    /* Leave the whole row on the car fascia, above the room sign. */
+    if (y>393) y=393;
+    mail_round(c,x,y-11,width,23,5,FG_INK);
+    mail_rect(c,center-85,car,170,3,FG_BLUE);
+    if (waiting) {
+        int dy=g->works.travel>FR_MID-FR_LEDGE?5:0;
+        mail_line(c,x+17,y-dy,x+5,y+dy,2,FG_YELLOW);
+        mail_line(c,x+5,y+dy,x+11-dy,y-6+dy,2,FG_YELLOW);
+        mail_line(c,x+5,y+dy,x+11+dy,y+6,2,FG_YELLOW);
+        x+=20;
+        for (unsigned i=0;i<g->count;++i) if (waiting&(1u<<i)) {
+            fg_hat(c,x+13,y,i,true);
+            x+=25;
+        }
+    }
+    for (unsigned i=0;i<seats;++i,x+=24)
+        fg_weight(c,x+16,y,i<aboard,FG_BLUE);
+}
+
+/* Both deck leaves rotate down from their outside pivots. Keep the
+ * blue tread on each leaf so a release can't look like a missing rider. */
+static void fr_open_floor(canvas_t c,int left,int right,int car)
+{
+    for (int dir=-1;dir<=1;dir+=2) {
+        int x=dir>0?left+6:right-6;
+        int tip=x+dir*32;
+        mail_line(c,x,car,tip,car+65,10,FG_INK);
+        mail_line(c,x,car,tip,car+65,7,FR_HOT);
+        mail_line(c,x+dir*4,car,tip+dir*4,car+62,2,FG_BLUE);
+        for (int k=1;k<=4;++k)
+            mail_line(c,x+dir*(6*k-5),car+12*k,x+dir*(6*k+1),car+12*k+4,1,FG_INK);
+        mail_dot(c,x,car,12,FG_INK);
+        mail_dot(c,x,car,9,FR_LEMON);
+        mail_dot(c,x,car,5,FR_RUST);
+        mail_line(c,x,car-2,x+dir*2,car+2,1,FG_LIGHT);
+    }
+    fg_arrow(c,(left+right)/2,car+35,0,10,FR_HOT);
 }
 
 static void fr_lift(canvas_t c,const sj_game_t *g)
@@ -198,16 +250,10 @@ static void fr_lift(canvas_t c,const sj_game_t *g)
         fr_wall(c,FR_END-u+15,y,90);
     }
     if (w->flags&FR_FOLD) {
-        for (int i=0;i<2;++i) {
-            int x=i ? right-8 : gear;
-            mail_round(c,x-3,car-4,14,64,4,FG_INK);
-            mail_rect(c,x,car,8,57,FR_HOT);
-            mail_dot(c,x+4,car,5,FR_LEMON);
-        }
-        fg_arrow(c,center,car+20,0,10,FR_HOT);
+        fr_open_floor(c,gear,right,car);
     } else {
         fr_deck(c,gear,car,right-gear,FG_BLUE);
-        fg_indicators(c,center,car+46,back?guards:passengers,sj_total(w->done),FG_BLUE);
+        fr_manifest(c,g,center,car,back?guards:passengers);
     }
     fg_platform(c,right,top,gate-right+14,FG_STEEL_LIT);
     fg_platform(c,FR_ROOF_PAD-u-12,top,FR_GATE-FR_ROOF_PAD+40,back&&power?FG_GREEN:FG_YELLOW);
@@ -217,12 +263,22 @@ static void fr_lift(canvas_t c,const sj_game_t *g)
     fg_platform(c,left,pad,FR_PEDAL_END-FR_GUARD+30,!back&&power?FG_GREEN:FG_YELLOW);
     fr_wall(c,left,pad,86);
     fr_roller(c,FR_TOOTH_X-u,FR_TOOTH_Y-v,FR_TOOTH_R,g->tick/2);
+    unsigned riders=fg_riders(g), below=fr_waiting(g);
+    bool at_roof=w->stage==FR_OUT && w->travel==FR_RISE;
     if (!back) {
-        fg_indicators(c,left+60,pad+44,guards,sj_total(w->held),FG_YELLOW);
+        fg_shoes(c,left+60,pad+44,guards,(1u<<sj_total(w->held))-1,FG_YELLOW,riders&below);
         if (w->stage==FR_SORT)
             fg_arrow(c,FR_LEAP_LEFT-u,car-90+bob(g->tick/5),-10,-10,FG_YELLOW);
-    } else {
-        fg_indicators(c,right+67,top+49,passengers,sj_total(w->held),FG_YELLOW);
+    }
+    if (back || at_roof) {
+        /* During unloading, held still belongs to the guards downstairs.
+         * Show the upper pedal before the last passenger has stepped off. */
+        unsigned down=back?sj_total(w->held):0;
+        if (at_roof) for (unsigned i=0;i<g->count;++i) {
+            const sj_player_t *p=&g->players[i];
+            if (p->contact==SJ_HILL && p->x>=FR_ROOF_PAD*SJ_SUB) ++down;
+        }
+        fg_shoes(c,right+67,top+49,passengers,(1u<<down)-1,FG_YELLOW,riders&~below);
         if (w->stage==FR_PICKUP && !w->travel)
             fg_arrow(c,FR_LEAP_RIGHT-u,pad-86+bob(g->tick/5),10,-10,FG_YELLOW);
     }
@@ -231,12 +287,17 @@ static void fr_lift(canvas_t c,const sj_game_t *g)
             mail_panel(c,x-29,y-127,58,44,FG_DEEP);
             fg_arrow(c,x,y-105,-12,0,FG_YELLOW);
         }
-    } else if (w->stage==FR_OUT && w->travel==FR_RISE)
-        fg_arrow(c,right+30,top-102,11,0,FG_YELLOW);
-    else if (w->travel<FR_RISE) {
-        int arrow=top+(car-top)/2;
-        int side=w->stage==FR_RETURN ? center : right+45;
-        fg_arrow(c,side,arrow,0,w->stage==FR_RETURN ? 10 : -10,FG_BLUE);
+    } else if (w->stage==FR_RETURN) {
+        fg_arrow(c,center,car-25,0,power?10:-10,FG_BLUE);
+    } else if (!(w->flags&FR_FOLD) && sj_total(w->done)>=(back?guards:passengers)) {
+        if (at_roof && !(riders&~below))
+            fg_arrow(c,right+22,top+25,11,0,FG_YELLOW);
+        else if (w->travel<FR_RISE && power) {
+            /* The roof pedal sits above this arrow on the second trip. */
+            int arrow=top+(car-top)/2;
+            if (arrow<top+86) arrow=top+86;
+            fg_arrow(c,right+45,arrow,0,-10,FG_BLUE);
+        }
     }
 }
 
@@ -259,7 +320,8 @@ static void fr_roof(canvas_t c,const sj_game_t *g)
     paint(c,ART_flagpole,flag+39,FR_TOP-v-114);
     paint(c,ART_flag0+(g->tick/10)%3,flag-13,FR_TOP-v-105);
     paint(c,ART_star,flag-48,FR_TOP-v-99+bob(g->tick/4));
-    fg_indicators(c,FR_WIDTH-u-107,FR_TOP-v+63,g->count,sj_total(g->ready),FG_GREEN);
+    /* The staircase scrolls the finish below the right thumb. */
+    if (flag<SJ_SIZE) fg_indicators(c,187,31,g->count,sj_total(g->ready),FG_YELLOW);
 }
 
 static void freight_view(canvas_t c,const sj_game_t *g)

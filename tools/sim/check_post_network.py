@@ -14,8 +14,12 @@ from post_checks import audit_coop
 def check_route(trace, n, level, report):
     # Specify required paths independently of the demo's movement script.
     short = n == 2 and level == 7
+    high = 0
     if level == 5:
         paths = ["AB"] if n == 2 else ["AB", "CD", "EF"]
+    elif n == 6 and level == 6:
+        high = trace[max(trace)]["mail"]["high"]
+        paths = ["ABCF", "FEDBA"] if high == 1 else ["ABCEF", "FEDA"]
     elif short:
         paths = ["ABCD", "CDEF"]
     else:
@@ -33,22 +37,25 @@ def check_route(trace, n, level, report):
         require(max(rows) - min(rows) + 1 == len(rows), "changed direction more than once")
         launches = []
         for i, path in enumerate(routes):
-            ticks = [t for t, s in rows.items() if s["mail"]["flight"][i] == 18]
+            ticks = [t for t, s in rows.items() if s["mail"]["flight"][i] and
+                     (t-1 not in rows or not rows[t-1]["mail"]["flight"][i])]
             actual = "".join(chr(64 + rows[t]["mail"]["pos"][i]) for t in ticks)
             require(actual == path, f"letter {i+1} went {actual} instead of {path}")
             for j, t in enumerate(ticks):
                 dest = ord(path[j+1])-64 if j+1 < len(path) else 7
                 src = ord(path[j])-64
-                for offset in range(18):
+                duration = 30 if high == i+1 and src in (3,4) else 18
+                for offset in range(duration):
                     m = trace[t+offset]["mail"]
-                    require(m["flight"][i] == 18-offset and m["pos"][i] == src,
+                    require(m["flight"][i] == duration-offset and m["pos"][i] == src,
                             f"interrupted or duplicated flight at step {t+offset}")
-                if t+18 == turn:
+                arrival = t + duration
+                if arrival == turn:
                     require(dest == 7 and i == len(paths)-1, "premature reversal")
                 else:
-                    m = trace[t+18]["mail"]
-                    require(not m["flight"][i] and m["pos"][i] == dest, f"wrong delivery at {t+18}")
-                critical.update((t, t+18))
+                    m = trace[arrival]["mail"]
+                    require(not m["flight"][i] and m["pos"][i] == dest, f"wrong delivery at {arrival}")
+                critical.update((t, arrival))
             launches.append(ticks)
         leg_data = {"routes": routes, "launches": launches}
         if n == 2 and level != 5:
@@ -94,8 +101,11 @@ class InterruptDelivery:
         else:
             final = len(masks)//2 - 1
             first = not mail["returning"] and mail["pos"][final] == 6 and mail["flight"][final] == 1
-            second = len(self.cuts) == 1 and mail.get("box", {}).get("mode") == 3
-            label = "turn" if first else "midway"
+            # Disconnect while actually attached. Use an idle interval so the
+            # usual input cancellation cannot eat the deliberate release edge.
+            second = (len(self.cuts) == 1 and mail.get("box", {}).get("mode") == 5
+                      and not any(masks) and not any(test.masks))
+            label = "turn" if first else "hook"
         if first or second:
             # All peers verify the last pre-cut frame. Simulate the UI's release
             # on disconnect, including suppressing repeated keydown heartbeats.
@@ -112,9 +122,21 @@ class InterruptDelivery:
                         and mail["flight"] == [max(0,t-1) for t in self.before["flight"]]
                         and not any(mail["net"]), "lost flight, assignment or stale net on resume")
             else:
-                require(mail["returning"] and mail["box"]["mode"] == (0 if len(self.cuts)==1 else 3)
-                        and mail["box"]["drops"] == len(self.cuts)-1 and not any(mail["net"]),
-                        "wrong parcel or stale net on resume")
+                b = mail["box"]
+                require(mail["returning"] and not any(mail["net"]), "stale net on resume")
+                if len(self.cuts) == 1:
+                    require(b["mode"] == 0 and not b["drops"], "lost outbound stamp")
+                    if len(masks) == 6:
+                        require(b["gear"] == self.before["reel"]["gear"] and
+                                b["hook"] == b["rail_left"], "lost rope at the last stamp")
+                else:
+                    old = self.before["box"]
+                    if len(masks) == 6:
+                        require(b["gear"] == old["gear"] and b["clock"] != old["clock"] and
+                                abs(b["hook"]-old["hook"]) <= 4, "rope moved during disconnect")
+                    require(all(b[k] == old[k] for k in ("mode", "leg", "base", "top", "drops", "gate"))
+                            and b["x"] == b["hook"] == s["players"][b["top"]]["x"]
+                            and not (b["swing"] or b["run"]), "detached or lost parcel on resume")
         self.held = {i for i in self.held if masks[i]}
         return tuple(0 if i in self.held else mask for i, mask in enumerate(masks))
 
@@ -157,7 +179,8 @@ def main():
                                       cuts=report.get("cut_steps"),
                                       turn=report["turn"], legs=report["legs"], shoulders=report.get("shoulders"),
                                       springs=report.get("springs"), exchange=report.get("exchange"),
-                                      parcel=report.get("parcel"), bars=report.get("bars"))
+                                      parcel=report.get("parcel"), bars=report.get("bars"),
+                                      passes=report.get("passes"), reels=report.get("reels"))
                 print(f"{label} restored {restored}/{total}, ACKs {received}, won {report['won']}", flush=True)
             except Exception as error:
                 import traceback

@@ -2,7 +2,7 @@
 #include "rules.h"
 #include <stdlib.h>
 
-enum { PICKUP = 40, REACH = 58, BAR_TOP = 248 };
+enum { PICKUP = 40, REACH = 58 };
 
 /* Seats follow the hats left at F, D and B by the outbound relay.
  * With an odd roster the last two carriers share a rider. */
@@ -11,8 +11,8 @@ static const crew_t routes[SJ_MAX+1][3] = {
     [2] = {{1,0,255}},
     [3] = {{2,1,365}, {0,1,190}},
     [4] = {{1,0,365}, {3,2,190}},
-    [5] = {{0,4,365}, {3,2,217}, {1,2,92}},
-    [6] = {{5,4,365}, {3,2,217}, {1,0,92}},
+    [5] = {{0,4,365}, {3,2,217}, {1,2,110}},
+    [6] = {{5,4,365}, {3,2,217}, {1,0,110}},
 };
 
 unsigned sj_parcel_legs(const sj_game_t *g)
@@ -35,9 +35,99 @@ int sj_parcel_bar(const sj_game_t *g, unsigned leg)
     return leg<sj_parcel_legs(g) ? routes[g->count][leg].bar : 0;
 }
 
+/* The clock survives a snapshot, and stops on pause. The hook waits for
+ * a moment at either bumper before it takes the parcel back. */
+enum { RAIL_SPEED=4, TURN=12, STRIDE_SPEED=SJ_SUB*3/2 };
+
+#include "reel.inc"
+
 void sj_parcel_init(sj_game_t *g)
 {
-    g->mail.parcel=(sj_parcel_t){.x=SJ_MAIL_FIRST+5*SJ_MAIL_STEP, .mode=SJ_BOX_WAIT};
+    sj_parcel_t *b=&g->mail.parcel;
+    b->x=SJ_MAIL_FIRST+5*SJ_MAIL_STEP;
+    b->mode=SJ_BOX_WAIT;
+    if (b->gear) b->clock=b->gear==1 ?
+        sj_parcel_period(g)-TURN-(right_reach(g)+left_reach(g,true))/RAIL_SPEED : sj_parcel_period(g)/2;
+}
+
+/* Leave room for either throw and a braking step at the left edge. */
+static int drift(const sj_game_t *g)
+{
+    return g->count==2 ? 32 : g->mail.parcel.leg==2 ? 12 : 16;
+}
+
+static int fall_steps(int feet, int speed)
+{
+    int ticks=0;
+    while (feet<UNIT(SJ_LOW-SJ_HAT)) {
+        speed+=SJ_GRAVITY;
+        feet+=speed;
+        ++ticks;
+    }
+    return ticks;
+}
+
+sj_hook_t sj_parcel_hook(const sj_game_t *g)
+{
+    sj_hook_t h={0};
+    const sj_parcel_t *b=&g->mail.parcel;
+    if (!g->mail.returning || b->gate || b->leg>=sj_parcel_legs(g)) return h;
+    int bar=sj_parcel_bar(g,b->leg);
+    h.left=sj_reel_stop(g,b->gear);
+    h.right=bar+right_reach(g);
+    h.active=true;
+    if (sj_reel_enabled(g) && !b->gear) {
+        h.x=h.landing=h.left;
+        h.dir=1;
+        return h;
+    }
+    int span=sj_parcel_period(g)/2-TURN;
+    int t=sj_reel_enabled(g) ? b->clock : (int)(g->tick%(2*(span+TURN)));
+    h.dir=t<span+TURN ? -1 : 1;
+    int d=limit(t%(span+TURN),0,span)*RAIL_SPEED;
+    h.x=h.dir<0 ? h.right-d : h.right-span*RAIL_SPEED+d;
+    if (b->gear==1 && h.dir<0 && h.x<=h.left) {
+        h.x=h.left;
+        h.dir=1;
+    }
+    if (h.x<h.left) h.left=h.x; /* A shortening request mid-return. */
+    const sj_player_t *p=&g->players[sj_parcel_top(g,b->leg)];
+    int x=b->swing ? p->x : UNIT(h.x);
+    int dir=b->swing ? b->swing : h.dir;
+    int steps=b->swing ? fall_steps(p->y,p->vy) : fall_steps(UNIT(SJ_HOOK_FEET),0);
+    h.landing=b->mode==SJ_BOX_SETTLE ? b->x : (x+dir*steps*drift(g))/SJ_SUB;
+    return h;
+}
+
+static void drop(sj_parcel_t *box, int bar);
+
+/* Holding the boarding jump cannot release a rider. While suspended,
+ * only the moving support controls the rider, then gravity takes over. */
+bool sj_parcel_motion(sj_game_t *g, unsigned i)
+{
+    sj_parcel_t *b=&g->mail.parcel;
+    if ((b->mode!=SJ_BOX_HOOK && !b->swing) || i!=sj_parcel_top(g,b->leg)) return false;
+    sj_player_t *p=&g->players[i];
+    if (b->mode==SJ_BOX_HOOK) {
+        sj_hook_t h=sj_parcel_hook(g);
+        p->x=UNIT(h.x);
+        p->face=h.dir;
+        if (!p->queued) return true;
+        /* Check the release itself, before drift can carry the rider
+         * the last pixel over the bar in the same tick. */
+        int bar=sj_parcel_bar(g,b->leg);
+        if (h.x>=bar) {
+            b->x=h.x;
+            drop(b,bar);
+            p->queued=0;
+            return false;
+        }
+        b->mode=SJ_BOX_AIR;
+        b->swing=h.dir;
+    }
+    p->queued=0;
+    p->vx=b->swing*drift(g);
+    return false;
 }
 
 static bool stacked(const sj_game_t *g, crew_t crew)
@@ -61,9 +151,14 @@ static void center_rider(sj_game_t *g, crew_t crew)
     p->x+=dx;
 }
 
-static void drop(sj_parcel_t *box)
+static void drop(sj_parcel_t *box, int bar)
 {
+    /* A missed catch must leave room to launch again on this leg. */
+    int retry=bar+SJ_MAIL_STEP/2;
+    if (!box->gate && box->x<retry) box->x=retry;
     box->mode=SJ_BOX_DROP;
+    box->swing=0;
+    box->run=0;
     if (box->drops<UINT8_MAX) ++box->drops;
 }
 
@@ -99,6 +194,71 @@ static void handoff(sj_game_t *g, const crew_t *crew)
     }
     ++box->leg;
     box->gate=0;
+    box->gear=box->clock=0;
+}
+
+static void ride(sj_game_t *g, const crew_t *crew, sj_hook_t h)
+{
+    sj_parcel_t *b=&g->mail.parcel;
+    sj_player_t *p=&g->players[crew->top];
+    const sj_player_t *base=&g->players[crew->base];
+    int bar=crew->bar;
+    /* The shadow stays at the landing point while the load settles. A
+     * runner can brake on either side of contact, but cannot run through
+     * the shadow, walk back through the bar, or hand off a sliding load. */
+    if (b->mode==SJ_BOX_SETTLE) {
+        if (!stacked(g,*crew) || base->x>=UNIT(bar) || p->x>=UNIT(bar) ||
+            abs(base->x-UNIT(b->x))>=UNIT(SJ_BODY)) {
+            drop(b,bar);
+        } else if (base->still>=3 && !base->vx && !p->vx &&
+                   !(base->keys&(SJ_LEFT|SJ_RIGHT))) {
+            b->mode=SJ_BOX_CARRY;
+            b->gate=1;
+            b->x=p->x/SJ_SUB;
+        }
+        return;
+    }
+    b->x=p->x/SJ_SUB;
+    if (base->contact!=SJ_GROUND) { drop(b,bar); return; }
+    if (b->mode==SJ_BOX_HOOK) return;
+    if (b->swing) {
+        if (b->x>=bar) { drop(b,bar); return; }
+        /* Count a single approach. Small alternating taps used to bank
+         * five stray frames in BOTH directions without leaving one spot.
+         * Braking is safe once up to speed, turning round starts over. */
+        int speed=base->vx*b->swing;
+        if (speed<0) b->run=0;
+        else if (b->run<SJ_CATCH_RUN)
+            b->run=speed>=STRIDE_SPEED ? b->run+1 : 0;
+        if (p->contact==SJ_AIR) return;
+        if (!stacked(g,*crew) || base->x>=UNIT(bar) || b->run<SJ_CATCH_RUN) {
+            drop(b,bar);
+            return;
+        }
+        b->mode=SJ_BOX_SETTLE;
+        b->swing=0;
+        b->run=0;
+        return;
+    }
+    if (b->x<=bar) { drop(b,bar); return; }
+    if (stacked(g,*crew)) {
+        b->mode=SJ_BOX_CARRY;
+        return;
+    }
+    if (p->contact!=SJ_AIR || (b->mode!=SJ_BOX_BOARD && p->vy>=0)) {
+        drop(b,bar);
+        return;
+    }
+    b->mode=SJ_BOX_BOARD;
+    if ((!sj_reel_enabled(g) || b->gear) && h.x>bar &&
+        abs(h.x-(int)b->x)<=24 && p->y<=UNIT(SJ_HOOK_FEET+14)) {
+        b->mode=SJ_BOX_HOOK;
+        b->x=h.x;
+        p->x=UNIT(h.x);
+        p->y=UNIT(SJ_HOOK_FEET);
+        p->vx=p->vy=p->queued=p->grace=p->landing=0;
+        p->face=h.dir;
+    }
 }
 
 void sj_parcel_step(sj_game_t *g)
@@ -111,23 +271,18 @@ void sj_parcel_step(sj_game_t *g)
         if (!stacked(g,*crew) || abs(base->x-UNIT(box->x))>UNIT(PICKUP)) return;
         /* A tower walking into a bar must actually remount to recover. */
         if (box->mode==SJ_BOX_DROP && !top->landing) return;
-        if (!box->gate && top->x<=UNIT(crew->bar)) return;
+        if (!box->gate && (top->x<=UNIT(crew->bar) || base->x<=UNIT(crew->bar))) return;
         box->mode=SJ_BOX_CARRY;
     }
+    sj_hook_t h=sj_parcel_hook(g);
+    if (h.active) { ride(g,crew,h); return; }
+    /* After the latch the same pair can carry or jump on their way to
+     * the handoff. Dropping it here preserves the cleared rail. */
     box->x=top->x/SJ_SUB;
-    if (stacked(g,*crew)) box->mode=SJ_BOX_CARRY;
-    else if (base->contact==SJ_GROUND && top->contact==SJ_AIR &&
-             (box->mode==SJ_BOX_AIR || top->vy<0)) box->mode=SJ_BOX_AIR;
-    else {
-        drop(box);
-        return;
-    }
-    if (!box->gate && top->x<=UNIT(crew->bar)) {
-        if (box->mode!=SJ_BOX_AIR || top->y>UNIT(BAR_TOP)) {
-            drop(box);
-            return;
-        }
-        box->gate=1;
-    }
-    if (box->mode==SJ_BOX_CARRY && box->gate) handoff(g,crew);
+    if (stacked(g,*crew)) {
+        box->mode=SJ_BOX_CARRY;
+        handoff(g,crew);
+    } else if (base->contact==SJ_GROUND && top->contact==SJ_AIR &&
+               (box->mode==SJ_BOX_AIR || top->vy<0)) box->mode=SJ_BOX_AIR;
+    else drop(box,crew->bar);
 }
