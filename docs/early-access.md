@@ -1,6 +1,13 @@
-# 咔嗒一起跳 · EA 1 试玩指南
+# 咔嗒一起跳 · EA 2 试玩指南
 
-[下载 v0.1.0-ea.1](https://github.com/leco0119/snap_jump/releases/tag/v0.1.0-ea.1)　选下文对应的 ZIP。GitHub 自动生成的 Source code 留给开发者。两个 ZIP 的 SHA-256 值见同一页的 `SHA256SUMS.txt`。
+[下载 v0.1.0-ea.2](https://github.com/leco0119/snap_jump/releases/tag/v0.1.0-ea.2)　选下文对应的 ZIP。GitHub 自动生成的 Source code 留给开发者。两个 ZIP 的 SHA-256 值见同一页的 `SHA256SUMS.txt`。
+
+## EA 2 试玩提示
+
+- [在线试玩](https://leco-snap-jump-0119.alightalgae512.chatgpt.site/)和 Web 离线包都能从草原主页进入全部 16 关。点任一顶帽子，看谁能借肩敲响铃铛。
+- 在板子上，左右两侧从顶边到屏幕中线都能跳。下方两角控制方向，按住方向时可以用另一只手跳。
+- **2-4 双人**　上面的人挂上钩就松开跳键。下面的人从杆下穿过去，在左侧 B 或 C 停稳。顶牌变绿后，下面的人保持不动，上面的人再按一次跳。杆上打勾就可以一起向左走。
+- **3-3、3-4**　看队友的牌，喊出这一拍该跳的帽号。每次只有一人需要跳，人数越多，报号的时间越长。
 
 ## 电脑直接玩
 
