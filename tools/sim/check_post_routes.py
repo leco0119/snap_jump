@@ -307,7 +307,10 @@ def check_trolley(host, codec, packet, count, check):
         # If they stay put, the return can still land on our own shoulder.
         codec.load(hung)
         move(45, base=LEFT)
-        move(8)
+        window = move(6)
+        if count >= 4:
+            check(not window["aligned"], "green catch through another crew's upper hat")
+        move(2)
         check(move(1, JUMP, RIGHT)["swing"] == 1, "lost return direction")
         move(7, base=RIGHT)
         passed(move(23))
@@ -363,11 +366,11 @@ def check_parcel_catch(codec, move, missed, now, period, check):
     check(move(6)["mode"] == 5, "no rider on hook")
     hung = codec.pack_bytes()
     move(45)
-    missed(move(1, JUMP))  # The hook center is still on the bar.
+    check(move(1, JUMP)["mode"] == 5, "tap on bar should stay hooked")
     codec.load(hung)
     move(121)
     move(1, JUMP)
-    missed(move(28))  # Return drift would land on the bar.
+    check(move(28)["mode"] == 5, "unsafe return tap leaked into a release")
 
     for delay in (0, 12):
         codec.load(hung)
@@ -386,35 +389,26 @@ def check_parcel_catch(codec, move, missed, now, period, check):
     move(12)
     move(80, base=LEFT)
     move(16)
-    jump = move(1, JUMP, RIGHT)
-    check(jump["swing"] == 1 and jump["landing"] == 203, "return projection")
-    move(11, base=RIGHT)
-    check(move(21)["gate"] and move(74, base=LEFT)["mode"] == 4, "failed return")
-
-    codec.load(hung)
-    move(80, base=LEFT)
-    move(19)
-    parked = codec.pack_bytes()
+    parked = move(200)
+    check(parked["aligned"] and parked["mode"] == 5, "hook did not wait for the carrier")
+    ready = codec.pack_bytes()
+    check(move(600) == parked, "aligned hook timed out")
     move(1, JUMP)
-    missed(move(37))  # Parked under the landing point, no run.
-    # The same x=167 projection on opposite passes used to accept one
-    # stationary wiggle. Even a full run cannot survive reversing before
-    # impact. Checking only the number of positive ticks misses both cases.
-    for wait, direction in ((0, 1), (144, -1)):
-        for span in (1, 3, 5):
-            codec.load(parked)
-            move(wait)
-            b = move(1, JUMP, LEFT)
-            check(b["swing"] == direction and b["landing"] == 167, "wrong common target")
-            move(span-1, base=LEFT)
-            move(2*span, base=RIGHT)
-            move(span, base=LEFT)
-            if span == 1:
-                for _ in range(5):
-                    move(1, base=LEFT)
-                    move(2, base=RIGHT)
-                    move(1, base=LEFT)
-            missed(move(32))
+    check(move(36)["gate"] and move(74, base=LEFT)["mode"] == 4, "failed standing catch")
+    codec.load(ready)
+    check(not move(16, base=RIGHT)["aligned"], "could not choose a different landing")
+    check(not move(20, base=RIGHT)["gate"], "moving alone cleared the pole")
+    # Chase a moving shadow on the way back. Do not stop under the
+    # outward projection or the new standing catch will hold it there.
+    codec.load(hung)
+    move(20)
+    move(82, base=LEFT)
+    move(4)
+    jump = move(1, JUMP, RIGHT)
+    check(jump["swing"] == 1 and jump["landing"] == 195, f"return projection: {jump}")
+    move(10, base=RIGHT)
+    check(move(22)["gate"] and move(74, base=LEFT)["mode"] == 4, "failed return")
+
     # Sweep every release in the old hold-left shortcut, including the
     # turnaround. A one-tick shoulder contact must never unlock the goal.
     codec.load(approach)
@@ -424,8 +418,12 @@ def check_parcel_catch(codec, move, missed, now, period, check):
     for offset in range(52):
         codec.load(running)
         move(offset, base=LEFT)
-        move(1, JUMP, LEFT)
-        missed(move(60, base=LEFT))
+        release = move(1, JUMP, LEFT)
+        after = move(60, base=LEFT)
+        if release["mode"] == 5:
+            check(after["mode"] == 5 and not after["gate"] and not after["drops"], "red tap detached")
+        else:
+            missed(after)
 
 
 def replay(host, codec, count, level):
@@ -594,7 +592,7 @@ def main():
         raise AssertionError(f"unexpected totals: {transfers} transfers, {stamps} stamps")
     print(f"PASS 20 routes, {steps} snapshots, {transfers} transfers, {stamps} stamps, 80 single-seat "
           "jump/net omissions, 11 bar collisions, both passes on all 11 rails, "
-          "52 hold-left misses, 6 stationary wiggles, 6 empty shoulders, 12 light rebounds, "
+          "52 hold-left attempts, parked catch, 6 empty shoulders, 12 light rebounds, "
           "12 group orders, 4 blocked landings, "
           "4 clearances, 4 wrong-base catches, 2 late recoveries, "
           "invalid snapshots, 6 landing orders, 5 express misses and 10 catches")

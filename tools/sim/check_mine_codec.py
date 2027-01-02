@@ -87,8 +87,8 @@ def replay(host, codec, count):
 
     crashes = restarts = smooth = blended = 0
     impacts = expected_impacts(count)
-    first = 144 + (count+3)*54 + 24
-    offsets = (0, first, first*2 + 2*54)
+    first = len(frames(count, 1))
+    offsets = (0, first, first + len(frames(count, 2)))
     high = [0] * count
     small = [0] * count
     for frame, keys in enumerate(attempts(count), 1):
@@ -116,7 +116,7 @@ def replay(host, codec, count):
             if section == 1:
                 check(m["source"][0] == 2, "lost P2's wrong boost")
             elif section == 2:
-                check(m["wrong"][count-1] == hit[3] and (count == 2 or m["source"][1] == hit[3]),
+                check(m["wrong"][count-1] == hit[3] and not m["roof"],
                       "lost takeoff decision behind the wrong pedal")
             else:
                 check(m["wrong"][m["order"][-1]] == hit[3], "lost final car's missed boost")
@@ -155,7 +155,7 @@ def replay(host, codec, count):
         previous, before = packet, state
 
     check(crashes == restarts == 3 and won and state["ready"] == (1 << count) - 1, "incomplete replay")
-    check(high == [5] * count and small == [4] * count and blended, "missing jump or smooth coverage")
+    check(high == [2] * count and small == [2] * count and blended, "missing jump or smooth coverage")
 
     # Leave by the normal next-level command. Older wire versions must also
     # carry bit 10 and retain the two chapter masks in the low byte.

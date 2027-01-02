@@ -15,18 +15,18 @@ from check_network import require
 from check_six_inputs import Live
 from duo_http import MINE_LEVEL
 from duo_snapshot import snapshot_room
-from mine_demo import APPROACH, PITCH, frames
+from mine_demo import frames
 
 ROOT = HERE.parents[1] / ".codex-runs" / "mine-inputs"
 
 
 # Independently describe the action expected under each car. The clock and the
 # collision oracle below do not inspect the owner's suggested action to drive keys.
-MOVES = {1: (1, 3, 2, 4, 1), 2: (2, 4, 1, 3, 2, 4, 1), 3: (1, 3, 2, 4, 1, 3, 2, 4, 1)}
+MOVES = {1: (1, 3, 2), 2: (2, 4, 1), 3: (1, 3, 2, 0, 0, 0, 2, 4, 1)}
 
 
-def center(beat):
-    return APPROACH + (beat - 1) * PITCH
+def center(n, beat):
+    return 90 + beat*(102+6*(n-2))
 
 
 def attempts(n, tail):
@@ -34,8 +34,8 @@ def attempts(n, tail):
     for section in MOVES:
         if tail and section == 2:
             # P4 now occupies the fifth slot, with P5 immediately behind.
-            yield from (keys[:3] + (2,) + keys[4:] if 440 <= t <= 482 else keys
-                        for t, keys in enumerate(frames(n, section)[:498], 1))
+            yield from (keys[:3] + (2,) + keys[4:] if center(n, n+1)-28 <= t <= center(n, n+1)+14 else keys
+                        for t, keys in enumerate(frames(n, section)[:center(n, n+1)+30], 1))
         else:
             yield from frames(n, section, wrong=True)
         yield from [(0,) * n] * 84
@@ -46,11 +46,11 @@ def attempts(n, tail):
 def check_hit(n, m, tail):
     # Each row is (beat, rock, roof, wrong pedal). P1 is the least significant bit.
     expected = {1: (2, 0, 1, 2),
-                2: (7, 16, 4, 8) if tail else (6, 32, 2, 1) if n == 6 else (6, 2, 0, 1),
+                2: (7, 16, 0, 8) if tail else (2, 32, 0, 1) if n == 6 else (2, 2, 0, 1),
                 3: (n+7, 8, 0, 4) if n == 6 else (n+7, 2, 0, 1)}
     beat, rock, roof, blame = expected[m["section"]]
     require((m["step"], m["beam"], m["rock"], m["roof"], m["blame"]) ==
-            (center(beat), 0, rock, roof, blame), f"unexpected impact {m}")
+            (center(n, beat), 0, rock, roof, blame), f"unexpected impact {m}")
     if rock:
         seat = rock.bit_length()-1
         require(m["wrong"][seat] == blame and not m["source"][seat], "missing reversed pedal")
@@ -59,7 +59,7 @@ def check_hit(n, m, tail):
 
 
 def check_beat(n, seq, m, result):
-    beat = 1 + (m["step"] - APPROACH) // PITCH
+    beat = (m["step"] - 90) // (102+6*(n-2))
     moves = MOVES[m["section"]]
     expected = [0]*n
     for pos, i in enumerate(m["order"]):
@@ -91,7 +91,7 @@ def check_run(n, trace, report):
                 for i in MOVES}
     offset = 0
     for i, moves in MOVES.items():
-        sections[i].update(offset=offset, end=center(len(moves)+n-1)+24)
+        sections[i].update(offset=offset, end=center(n, len(moves)+n-1)+24)
         offset += sections[i]["end"]
     previous = None
     won = False
@@ -154,16 +154,17 @@ def check_run(n, trace, report):
             if left == 30:
                 result["jumps"].append([i+1, step, m["source"][i]])
                 critical.add(seq)
-        if step >= APPROACH and (step-APPROACH) % PITCH == 0:
+        if step >= center(n, 1) and (step-90) % (102+6*(n-2)) == 0:
             critical.add(seq)
             check_beat(n, seq, m, result)
     require(won and hits == resets == [1, 2, 3] and starts == [1, 1, 2, 2, 3, 3],
             f"bad checkpoint order {starts=} {hits=} {resets=}")
     for i, r in sections.items():
         require(r["idle"] >= 12 and len(r["beats"]) == len(MOVES[i])+n-1, f"missing wait or beats: {i}")
-        require(len(r["jumps"]) == (i+1)*n and r["duck"] == (i+2)*n and
+        jumps = 2 if i == 3 else 1
+        require(len(r["jumps"]) == jumps*n and r["duck"] == 2*jumps*n and
                 r["high"] == MOVES[i].count(4)*n and r["short"] == MOVES[i].count(3)*n and
-                r["switches"] == [2*(i+1)]*n, f"incomplete pass {i}")
+                r["switches"] == [2*jumps]*n, f"incomplete pass {i}")
         print(f"{n}P section {i}: retry from lamp, {r['duck']} ducks, {r['high']} boosts, "
               f"{r['short']} short jumps, {sum(r['switches'])} role changes")
     report.update(sections=sections, departures=starts, critical=sorted(critical))
@@ -174,7 +175,7 @@ def run(n, output, seed, tail=False, cut=False):
     report = dict(count=n, level=MINE_LEVEL, profile="poor", seed=seed, tail=tail)
     trace, expected = {}, {}
     receipts = [set() for _ in range(n-1)]
-    last_jump = center(n+7)
+    last_jump = center(n, n+7)
     with snapshot_room(0, level=MINE_LEVEL, players=n, profile="poor", seed=seed, trace_dir=output) as room:
         test = Live(room, report)
         with ExitStack() as stack:

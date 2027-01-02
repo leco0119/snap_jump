@@ -33,7 +33,7 @@ async function play(page, count, delayMs) {
   }));
   const taps = [];
   let tapError;
-  const deadline = performance.now() + 60000;
+  const deadline = performance.now() + 105000;
   await page.keyboard.press('d', { delay: 72 });
   try {
     while (performance.now() < deadline) {
@@ -53,12 +53,12 @@ async function play(page, count, delayMs) {
           '3-3 completion marks differ or are missing');
         for (const [i, p] of seats.entries()) {
           assert.equal(p.section, 3, 'P' + (i + 1) + ' missed the last section');
-          assert.deepEqual(p.jumps, [2, 3, 4], 'P' + (i + 1) + ' missing jumps');
-          assert.deepEqual(p.pedals, [3, 4, 5], 'P' + (i + 1) + ' missing pedals');
-          assert.equal(p.handoffs, 18, 'P' + (i + 1) + ' missed a handoff');
+          assert.deepEqual(p.jumps, [1, 1, 2], 'P' + (i + 1) + ' missing jumps');
+          assert.deepEqual(p.pedals, [2, 2, 4], 'P' + (i + 1) + ' missing pedals');
+          assert.equal(p.handoffs, 8, 'P' + (i + 1) + ' missed a handoff');
         }
         return { players: count, delayMs, cleared: frames[0].cleared, sections: 3,
-          jumps: count * 9, pedals: count * 12, handoffsPerSeat: seats.map(p => p.handoffs) };
+          jumps: count * 4, pedals: count * 8, handoffsPerSeat: seats.map(p => p.handoffs) };
       }
 
       const now = performance.now();

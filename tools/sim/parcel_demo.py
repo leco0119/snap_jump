@@ -49,10 +49,11 @@ def return_script(count, start):
 
     if count == 2:
         launch = board(0, 188, 37)
-        until(launch+9, "吊钩比人跑得快，先看看 2 号的位置")
-        until(launch+89, "去程赶不上了，别放！等它回来", {2: LEFT})
-        until(launch+106, "2 号在左边收脚，等吊钩折返")
-        catch(0, RIGHT, 11)
+        until(launch+9, "1 号松开跳键，让吊钩继续走")
+        until(launch+80, "2 号走到杆左的 C 垫附近", {2: LEFT})
+        until(launch+154, "2 号站稳等影子，顶牌变绿时吊钩会停住")
+        hold(4, "1 号再点跳，落回 2 号肩上", {1: JUMP})
+        hold(36, "等红白杆打勾，再往左走")
     else:
         first, rider = teams[0]
         launch = board(0, 114, 36)

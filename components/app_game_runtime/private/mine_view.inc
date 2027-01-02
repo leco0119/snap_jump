@@ -72,13 +72,12 @@ static void mine_lamp(canvas_t c, int x, int y, uint16_t wall, unsigned checkpoi
     }
 }
 
-/* All couplers are 54 pixels. Only the distance travelled per tick changes.
- * Integrate a linear acceleration on the clear run-in, then stay at 9/8. */
+/* The same clock drives scenery, obstacle centres and collision checks.
+ * One full beat always travels exactly one coupler, including on a slope. */
 static int mine_pixels(const sj_game_t *g, unsigned section, int t)
 {
-    if (sj_mine_interval(g,section)==SJ_PITCH) return t;
-    if (section==2 && t<SJ_DESCENT) return t+(t*t+8*SJ_DESCENT)/(16*SJ_DESCENT);
-    return t+(t+4)/8-(section==2 ? SJ_DESCENT/16 : 0);
+    int interval=sj_mine_interval(g,section);
+    return (t*SJ_PITCH+interval/2)/interval;
 }
 
 static int mine_origin(const sj_game_t *g, unsigned section)
@@ -343,9 +342,9 @@ static void mine_soft_lamp(canvas_t c, int x, const sj_game_t *g)
     if (swing) mail_direction(c,x-20,y-30,1,MN_AMBER);
 }
 
-static void mine_hurdle(canvas_t c, int x, sj_obstacle_t kind, const sj_game_t *g, bool fast)
+static void mine_hurdle(canvas_t c, int x, sj_obstacle_t kind, const sj_game_t *g, int strip)
 {
-    if (x<-SJ_PITCH || x>SJ_SIZE+MN_STRIP || kind==SJ_MINE_OPEN) return;
+    if (x<-SJ_PITCH || x>SJ_SIZE+strip || kind==SJ_MINE_OPEN) return;
     if (kind==SJ_MINE_LAMP) {
         mine_soft_lamp(c,x,g);
         return;
@@ -387,7 +386,7 @@ static void mine_hurdle(canvas_t c, int x, sj_obstacle_t kind, const sj_game_t *
         mail_round(c,x-9,gy-(roof?8:15),19,roof?16:30,5,MN_INK);
         mine_chevron(c,x,gy-(roof?3:10),1,6,cue);
         if (!roof) mine_chevron(c,x,gy+1,1,6,cue);
-        mine_strip(c,x,fast ? MN_STRIP-1 : MN_STRIP);
+        mine_strip(c,x,strip);
         if (kind==SJ_MINE_RAMP) {
             /* The broken rail has the same narrow silhouette and clearance
              * as a tall stone. The black shaft and split ties identify it. */
@@ -559,7 +558,7 @@ static void mine_impact(canvas_t c, const sj_game_t *g, unsigned i)
 static bool mine_show_order(const sj_game_t *g)
 {
     return (g->level==SJ_MINE || g->level==SJ_RUNAWAY) && g->mine.section>1 &&
-           g->mine.step<SJ_APPROACH-sj_mine_cue(g);
+           g->mine.step<sj_mine_approach(g,g->mine.section)-sj_mine_cue(g);
 }
 
 /* Leave the two top corners to jumping thumbs. Keep the cards above their
@@ -1124,10 +1123,12 @@ static void mine_view(canvas_t c, const sj_game_t *g, unsigned focus, bool walkt
      * the first beam of the new section approaches from the right. */
     for (unsigned s=1;s<=SJ_MINE_SECTIONS;++s) {
         sj_mine_route_t route=sj_mine_route(g,s);
-        int first=SJ_LEAD+mine_pixels(g,s,SJ_APPROACH)+mine_origin(g,s)-distance;
-        if (first>SJ_SIZE+MN_STRIP) break;
+        int approach=sj_mine_approach(g,s);
+        int first=SJ_LEAD+mine_pixels(g,s,approach)+mine_origin(g,s)-distance;
+        int strip=mine_pixels(g,s,approach)-mine_pixels(g,s,SJ_APPROACH-SJ_MINE_CUE)-MN_AXLE-MN_RADIUS;
+        if (first>SJ_SIZE+strip) break;
         for (unsigned j=0;j<route.length;++j)
-            mine_hurdle(c,first+(int)j*SJ_PITCH,sj_mine_tile(g,s,j),g,sj_mine_interval(g,s)==SJ_FAST_PITCH);
+            mine_hurdle(c,first+(int)j*SJ_PITCH,sj_mine_tile(g,s,j),g,strip);
         if (intro && s>=2) {
             bool on=s==g->mine.section && rail && until<=SJ_RAIL_LEAD && rewind<30;
             bool missed=on && (rail&g->mine.rock);

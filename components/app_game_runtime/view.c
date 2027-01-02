@@ -94,6 +94,7 @@ static void river(canvas_t c, const sj_game_t *g, int y)
     }
 }
 
+static void ui_label(canvas_t c,int x,int y,const char *line,uint16_t color);
 #include "private/mail_view.inc"
 
 static void fg_weight_row(canvas_t c,int x,int y,unsigned need,unsigned lit,uint16_t color,bool reverse);
@@ -268,7 +269,6 @@ static void cheer(canvas_t c, const sj_game_t *g)
     }
 }
 
-static void ui_label(canvas_t c,int x,int y,const char *line,uint16_t color);
 #include "private/mine_view.inc"
 #include "private/factory_view.inc"
 #include "private/works_map.inc"

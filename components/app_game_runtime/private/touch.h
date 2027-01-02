@@ -6,7 +6,9 @@
 
 enum {
     SJ_TOUCH_FINGERS = 2,
-    SJ_JUMP_INSET = 52, SJ_JUMP_Y = 50, SJ_JUMP_RADIUS = 49
+    SJ_JUMP_INSET = 52, SJ_JUMP_Y = 50,
+    SJ_JUMP_WIDTH = 144, SJ_JUMP_HEIGHT = SJ_SIZE/2,
+    SJ_RUN_WIDTH = 118, SJ_RUN_HEIGHT = 128
 };
 
 /* Session-local state, owned by the Engine input loop. A down contact
@@ -21,24 +23,16 @@ typedef struct {
     sj_contact_key_t fingers[SJ_TOUCH_FINGERS];
 } sj_touch_t;
 
-/* The two jump pads feed the same game action. The signs are smaller
- * than the hit discs, leaving a little room around a thumb. */
+/* The upper corners reach the midline. Keep 112 neutral rows above the
+ * direction keys and the lower centre free for the seat and pause signs. */
 static inline int sj_pad_at(int x, int y, bool intro)
 {
     if ((unsigned)x>=SJ_SIZE || (unsigned)y>=SJ_SIZE) return 0;
     bool left=x<SJ_SIZE/2;
-    int dx=x-(left?SJ_JUMP_INSET:SJ_SIZE-SJ_JUMP_INSET),dy=y-SJ_JUMP_Y;
-    if (dx*dx+dy*dy<=SJ_JUMP_RADIUS*SJ_JUMP_RADIUS) return SJ_JUMP;
-    if (intro) return 0;
-    /* Preserve the fractional centres of the two direction keys. */
-    enum {
-        SCALE=10, SIDE=SJ_SIZE*SCALE,
-        LEFT_X=SIDE*13/100, RIGHT_X=SIDE-LEFT_X,
-        BASE_Y=SIDE*895/1000, DIRECTION_R=SIDE*19/200
-    };
-    dx=x*SCALE-(left?LEFT_X:RIGHT_X);
-    dy=y*SCALE-BASE_Y;
-    if (dx*dx+dy*dy<=DIRECTION_R*DIRECTION_R) return left?SJ_LEFT:SJ_RIGHT;
+    int inset=left?x:SJ_SIZE-1-x;
+    if (y<SJ_JUMP_HEIGHT && inset<SJ_JUMP_WIDTH) return SJ_JUMP;
+    if (!intro && y>=SJ_SIZE-SJ_RUN_HEIGHT && inset<SJ_RUN_WIDTH)
+        return left?SJ_LEFT:SJ_RIGHT;
     return 0;
 }
 

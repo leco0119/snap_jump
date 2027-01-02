@@ -25,18 +25,29 @@ class Screen:
         host.action(169, True)
         host.action(163, True)
         self.check(TITLE)
-        self.shot("title")
+        idle = self.shot("title")
+        self.tap((316, 310), TITLE)
+        assert not self.step(74)["tick"]
+        orange = self.shot("orange-rider")
+        self.step(29)
+        impact = self.shot("bell")
+        self.step(202)
+        assert self.host.frame() == idle, "title did not return to its opening pose"
         self.tap((164, 310), TITLE)
         assert not self.step(74)["tick"]
-        self.shot("blue-rider")
-        self.tap((240, 415), FIRST_PICK)
+        blue = self.shot("blue-rider")
+        assert len({idle, orange, impact, blue}) == 4, "tap did not change the rider or bell"
+        self.down((240, 415))
+        assert self.shot("title-pressed") != blue
+        self.up()
+        self.check(FIRST_PICK)
         self.tap((84, 136), TEAM)
         self.tap(BACK, FIRST_PICK)
         self.tap(BACK, TITLE)
         self.tap((240, 415), FIRST_PICK)
         self.tap((84, 136), TEAM)
         self.tap(START, GAME)
-        print("PASS standalone title, blue shoulder jump, level picker, team size, back and start")
+        print("PASS title loop, both shoulder jumps, bell, press, level picker, team size, back and start")
 
     def check(self, page=None):
         s = self.host.metadata()
@@ -50,6 +61,7 @@ class Screen:
         assert image.startswith(b"\x89PNG"), name
         if self.output:
             (self.output / (name + ".png")).write_bytes(image)
+        return image
 
     def step(self, ticks):
         for _ in range(ticks):
@@ -157,7 +169,7 @@ def controls(p):
     p.check(GAME)
     p.down(RIGHT)
     p.step(3)
-    p.down(JUMP, 71)
+    p.down((52, 235), 71)  # Lower edge of the expanded left jump area.
     airborne = p.step(13)
     assert airborne["players"][0]["keys"] == 6 and not airborne["players"][0]["floor"]
     p.shot("run-jump")

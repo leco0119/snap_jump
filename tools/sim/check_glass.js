@@ -14,6 +14,17 @@ async function layout(page) {
     return selectors.map((selector, index) => {
       const button = screen.querySelector('.controls ' + selector);
       const r = button.getBoundingClientRect();
+      const edges = [[2,478],[478,478],[2,2],[478,2]];
+      const insets = [[115,355],[365,355],[141,236],[339,236]];
+      if (index>=2) {
+        const gap=document.elementFromPoint(bounds.left+edges[index][0]*bounds.width/480,
+          bounds.top+245*bounds.height/480);
+        if (gap?.closest('.controls button')) throw Error('Control reaches below the jump area');
+      }
+      for (const [px,py] of [edges[index],insets[index]]) {
+        const hit=document.elementFromPoint(bounds.left+px*bounds.width/480,bounds.top+py*bounds.height/480);
+        if (hit?.closest('button')!==button) throw Error('Missed corner: '+[index,px,py]);
+      }
       if (!r.width || !r.height || r.left < bounds.left || r.top < bounds.top ||
           r.right > bounds.right || r.bottom > bounds.bottom) throw Error('Control outside canvas: ' + selector);
       const x = r.x + r.width / 2, y = r.y + r.height / 2, scale = 480 / bounds.width;
@@ -145,6 +156,8 @@ async function check(page, url) {
     assert.deepEqual(masks, masks.map((_, i) => i === seat ? expected : 0), 'Unexpected touch state: ' + masks);
   };
   const [left, right, upperLeft, upperRight] = await layout(page);
+  // Run and jump from well below the arrow, near the screen midline.
+  const lowJump = { ...upperRight, y: upperRight.y + 170 * upperRight.size / 98 };
   const n = await page.locator('canvas').count();
   const gap = { id: 1, x: (left.x + right.x) / 2, y: left.y };
   await touch('touchStart', gap);
@@ -165,11 +178,11 @@ async function check(page, url) {
   await held(1);
   await touch('touchEnd', right);
   await held(1);
-  await touch('touchStart', left, upperRight);
+  await touch('touchStart', left, lowJump);
   await held(5);
   // This label comes from the rendered native frame, not the pressed CSS class.
   await page.waitForFunction(() => document.querySelector('#seats button small, section .action')?.textContent === '起跳');
-  await touch('touchEnd', upperRight);
+  await touch('touchEnd', lowJump);
   await held(1);
   await touch('touchEnd');
   await held(0);

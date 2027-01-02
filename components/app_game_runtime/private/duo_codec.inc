@@ -329,7 +329,7 @@ static void write_mail(duo_wire_t *w, const sj_game_t *g)
     if (g->level==SJ_MAIL_LINE) {
         w->spring.launched = g->mail.launched;
         w->spring.seals = g->mail.seals | (g->mail.high << HIGH_SHIFT);
-    } else if (sj_reel_enabled(g)) {
+    } else if (sj_reel_enabled(g) || g->mail.returning) {
         /* The rope crew can set the first stop before the last stamp. */
         w->reel.gear = g->mail.parcel.gear;
         w->reel.clock = g->mail.parcel.clock;
@@ -450,6 +450,8 @@ static bool read_mail(sj_game_t *g, const duo_wire_t *w)
             if (w->reel.clock) return false;
             m->parcel.gear = w->reel.gear;
         }
+    } else if (g->level==SJ_MAIL_RETURN && (w->flags&SJ_REPLY_FLAG)) {
+        if (w->reel.gear) return false;
     } else if (read_le(w->camera, 2)) return false;
     if (w->flags & SJ_REPLY_FLAG) {
         *m = (sj_mail_t){.returning=true};
@@ -466,14 +468,12 @@ static bool read_mail(sj_game_t *g, const duo_wire_t *w)
             (box->gate && box->mode>=SJ_BOX_HOOK)) return false;
         box->swing = w->parcel.swing==1 ? -1 : w->parcel.swing==2 ? 1 : 0;
         box->run = w->parcel.run;
-        if (sj_reel_enabled(g)) {
-            if (box->leg>=sj_parcel_legs(g)) return false;
-            box->gear = w->reel.gear;
-            box->clock = w->reel.clock;
-            if (box->clock>=sj_parcel_period(g) ||
-                (!box->gear && (box->gate || box->swing || box->mode==SJ_BOX_HOOK ||
-                                box->mode==SJ_BOX_SETTLE || box->mode==SJ_BOX_DONE))) return false;
-        }
+        if (box->leg>=sj_parcel_legs(g)) return false;
+        box->gear = w->reel.gear;
+        box->clock = w->reel.clock;
+        if (box->clock>=sj_parcel_period(g) ||
+            (sj_reel_enabled(g) && !box->gear && (box->gate || box->swing || box->mode==SJ_BOX_HOOK ||
+                               box->mode==SJ_BOX_SETTLE || box->mode==SJ_BOX_DONE))) return false;
         bool done = box->mode==SJ_BOX_DONE;
         return box->x<=SJ_SIZE && box->leg<sj_parcel_legs(g) &&
                box->mode<=SJ_BOX_SETTLE && box->gate<=1 &&
@@ -619,9 +619,11 @@ static bool read_mine_event(sj_game_t *g, const duo_wire_t *w)
             if (m->section!=SJ_MINE_SECTIONS || !m->used) return false;
             /* No one can have spent a hook before the first broken rail. */
             unsigned ramp=0;
-            while (SJ_APPROACH+ramp*SJ_FAST_PITCH<=m->step &&
+            unsigned first=sj_mine_approach(g,m->section);
+            unsigned interval=sj_mine_interval(g,m->section);
+            while (first+ramp*interval<=m->step &&
                    sj_mine_tile(g,m->section,ramp)!=SJ_MINE_RAMP) ++ramp;
-            if (SJ_APPROACH+ramp*SJ_FAST_PITCH>m->step) return false;
+            if (first+ramp*interval>m->step) return false;
         }
         if ((flags & ~(HOOK_USED|HOOK_RETURN|HUNG_MASK)) || m->hung>g->count) return false;
         if (!m->hung) return !value && !m->resuming;

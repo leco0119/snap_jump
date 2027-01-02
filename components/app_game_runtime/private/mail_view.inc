@@ -757,7 +757,7 @@ static void mail_catch(canvas_t c, const sj_game_t *g, int rail, sj_hook_t h)
     int dir=box->swing?box->swing:h.dir;
     int target=h.landing, carrier=g->players[base].x/SJ_SUB;
     bool settle=box->mode==SJ_BOX_SETTLE;
-    bool crossed=target<rail && box->x<rail;
+    bool crossed=h.clear;
     /* An unsafe release can point past the right edge. The last crew
      * can also brake right at A, where the left stop needs room. */
     if (target>SJ_SIZE-SJ_BODY-1) target=SJ_SIZE-SJ_BODY-1;
@@ -776,7 +776,7 @@ static void mail_catch(canvas_t c, const sj_game_t *g, int rail, sj_hook_t h)
             mail_dot(c,target,dot,2,path);
     int y=PO_PAD_Y;
     mail_round(c,left,y-11,right-left,22,10,PO_INK);
-    mail_round(c,left+3,y-8,right-left-6,16,7,crossed?PO_PAPER:PO_RED);
+    mail_round(c,left+3,y-8,right-left-6,16,7,h.aligned?PO_MINT:crossed?PO_PAPER:PO_RED);
     if (settle) {
         /* The shadow stops at impact. Two end stops replace the running
          * arrows until both players brake, never a premature check. */
@@ -785,6 +785,8 @@ static void mail_catch(canvas_t c, const sj_game_t *g, int rail, sj_hook_t h)
             mail_round(c,end-4,y-14,9,29,3,PO_INK);
             mail_rect(c,end-2,y-11,5,23,PO_GOLD);
         }
+    } else if (h.aligned) {
+        paint(c,ART_on,carrier-12,y-36);
     } else if (crossed) {
         for (int x=left+9;x<right-6;x+=13) {
             for (int d=-1;d<=1;d+=2)
@@ -955,6 +957,27 @@ static void mail_parcel_view(canvas_t c, const sj_game_t *g)
     }
 }
 
+/* Keep the active pair and the next input on the glass. The two rows
+ * replace the stamp board only while the load is in play. */
+static void mail_catch_prompt(canvas_t c,const sj_game_t *g)
+{
+    const sj_parcel_t *b=&g->mail.parcel;
+    unsigned base=sj_parcel_base(g,b->leg), top=sj_parcel_top(g,b->leg);
+    sj_hook_t h=sj_parcel_hook(g);
+    bool landed=b->mode==SJ_BOX_SETTLE, flying=b->swing!=0;
+    int at=g->players[base].x/SJ_SUB, bar=sj_parcel_bar(g,b->leg);
+    const char *below=landed?"松方向站稳":flying?"接住就松手":
+                      h.aligned?"站稳别动":at>=bar?"到杆左停住":
+                      at<h.left-SJ_BODY?"往右靠近杆":"站稳等绿灯";
+    const char *above=landed?"等杆打勾":flying?"落回原搭档":
+                      h.aligned?"再点跳落下":"松开等绿灯";
+    mail_panel(c,126,4,228,74,h.aligned?PO_MINT:PO_PAPER);
+    mail_badge(c,top,153,24);
+    mail_badge(c,base,153,57);
+    ui_label(c,258,24,above,PO_INK);
+    ui_label(c,258,57,below,PO_INK);
+}
+
 /* Build the local signal overlay from the same authoritative occupancy as
  * the mail, never from keyboard state or elapsed presentation time. */
 static void mail_view(canvas_t c, const sj_game_t *g, unsigned focus)
@@ -964,8 +987,13 @@ static void mail_view(canvas_t c, const sj_game_t *g, unsigned focus)
         cross_view(c,g);
         return;
     }
-    mail_board(c,g);
-    for (unsigned pad=1;pad<=SJ_MAX;++pad) mail_slot(c,g,pad);
+    const sj_parcel_t *b=&g->mail.parcel;
+    if (g->mail.returning && (b->mode==SJ_BOX_HOOK || b->swing || b->mode==SJ_BOX_SETTLE)) {
+        mail_catch_prompt(c,g);
+    } else {
+        mail_board(c,g);
+        for (unsigned pad=1;pad<=SJ_MAX;++pad) mail_slot(c,g,pad);
+    }
     if (g->mail.returning) {
         mail_parcel_view(c,g);
         return;

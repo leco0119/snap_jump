@@ -46,6 +46,7 @@ void sj_parcel_init(sj_game_t *g)
     sj_parcel_t *b=&g->mail.parcel;
     b->x=SJ_MAIL_FIRST+5*SJ_MAIL_STEP;
     b->mode=SJ_BOX_WAIT;
+    if (!sj_reel_enabled(g)) b->clock=g->tick%sj_parcel_period(g);
     if (b->gear) b->clock=b->gear==1 ?
         sj_parcel_period(g)-TURN-(right_reach(g)+left_reach(g,true))/RAIL_SPEED : sj_parcel_period(g)/2;
 }
@@ -56,10 +57,10 @@ static int drift(const sj_game_t *g)
     return g->count==2 ? 32 : g->mail.parcel.leg==2 ? 12 : 16;
 }
 
-static int fall_steps(int feet, int speed)
+static int fall_steps(int feet, int speed, int target)
 {
     int ticks=0;
-    while (feet<UNIT(SJ_LOW-SJ_HAT)) {
+    while (feet<target) {
         speed+=SJ_GRAVITY;
         feet+=speed;
         ++ticks;
@@ -82,7 +83,7 @@ sj_hook_t sj_parcel_hook(const sj_game_t *g)
         return h;
     }
     int span=sj_parcel_period(g)/2-TURN;
-    int t=sj_reel_enabled(g) ? b->clock : (int)(g->tick%(2*(span+TURN)));
+    int t=b->clock;
     h.dir=t<span+TURN ? -1 : 1;
     int d=limit(t%(span+TURN),0,span)*RAIL_SPEED;
     h.x=h.dir<0 ? h.right-d : h.right-span*RAIL_SPEED+d;
@@ -94,12 +95,29 @@ sj_hook_t sj_parcel_hook(const sj_game_t *g)
     const sj_player_t *p=&g->players[sj_parcel_top(g,b->leg)];
     int x=b->swing ? p->x : UNIT(h.x);
     int dir=b->swing ? b->swing : h.dir;
-    int steps=b->swing ? fall_steps(p->y,p->vy) : fall_steps(UNIT(SJ_HOOK_FEET),0);
+    int steps=fall_steps(b->swing ? p->y : UNIT(SJ_HOOK_FEET),b->swing ? p->vy : 0,
+                         UNIT(SJ_LOW-SJ_HAT));
     h.landing=b->mode==SJ_BOX_SETTLE ? b->x : (x+dir*steps*drift(g))/SJ_SUB;
+    h.clear=x<UNIT(bar) && h.landing<bar;
+    if (h.clear && b->mode==SJ_BOX_HOOK) {
+        const sj_player_t *base=&g->players[sj_parcel_base(g,b->leg)];
+        /* Aim for the middle of the hat. A short rope skips a few
+         * projections when it reverses, hence the larger tolerance. */
+        int tolerance=b->gear==1 ? 12 : 5;
+        h.aligned=base->contact==SJ_GROUND && base->still>=3 && !base->vx &&
+                  base->x<UNIT(bar) && abs(base->x-UNIT(h.landing))<=UNIT(tolerance);
+        for (unsigned i=0;h.aligned && i<g->count;++i) {
+            const sj_player_t *q=&g->players[i];
+            if (q==base || q==p) continue;
+            /* A waiting stack can intercept the rider several ticks before
+             * the projected landing. Check each hat at its own height. */
+            if (q->y<UNIT(SJ_HOOK_FEET)) continue;
+            int crossing=fall_steps(UNIT(SJ_HOOK_FEET),0,q->y-UNIT(SJ_HAT));
+            if (abs(q->x-(x+dir*crossing*drift(g)))<UNIT(SJ_BODY)) h.aligned=false;
+        }
+    }
     return h;
 }
-
-static void drop(sj_parcel_t *box, int bar);
 
 /* Holding the boarding jump cannot release a rider. While suspended,
  * only the moving support controls the rider, then gravity takes over. */
@@ -113,14 +131,11 @@ bool sj_parcel_motion(sj_game_t *g, unsigned i)
         p->x=UNIT(h.x);
         p->face=h.dir;
         if (!p->queued) return true;
-        /* Check the release itself, before drift can carry the rider
-         * the last pixel over the bar in the same tick. */
-        int bar=sj_parcel_bar(g,b->leg);
-        if (h.x>=bar) {
-            b->x=h.x;
-            drop(b,bar);
+        /* A red trajectory is locked. Consume an early tap without
+         * dropping the parcel or scheduling a surprise release. */
+        if (!h.clear) {
             p->queued=0;
-            return false;
+            return true;
         }
         b->mode=SJ_BOX_AIR;
         b->swing=h.dir;
@@ -223,15 +238,14 @@ static void ride(sj_game_t *g, const crew_t *crew, sj_hook_t h)
     if (b->mode==SJ_BOX_HOOK) return;
     if (b->swing) {
         if (b->x>=bar) { drop(b,bar); return; }
-        /* Count a single approach. Small alternating taps used to bank
-         * five stray frames in BOTH directions without leaving one spot.
-         * Braking is safe once up to speed, turning round starts over. */
+        /* Stride marks are visual feedback. The actual landing, not an
+         * invisible minimum speed, decides whether the catch succeeds. */
         int speed=base->vx*b->swing;
         if (speed<0) b->run=0;
         else if (b->run<SJ_CATCH_RUN)
             b->run=speed>=STRIDE_SPEED ? b->run+1 : 0;
         if (p->contact==SJ_AIR) return;
-        if (!stacked(g,*crew) || base->x>=UNIT(bar) || b->run<SJ_CATCH_RUN) {
+        if (!stacked(g,*crew) || base->x>=UNIT(bar)) {
             drop(b,bar);
             return;
         }

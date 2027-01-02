@@ -239,8 +239,8 @@ def audit_coop(trace, n, level, report, critical):
                       "settling on the wrong hat")
                 if previous[1] != 7:
                     before = trace[t-1]["mail"]["box"]
-                    check(previous[1] == 2 and before["run"] >= before["run_need"] and
-                          before["landing"] == b["x"], "missed projected catch")
+                    check(previous[1] == 2 and before["landing"] == b["x"] and
+                          abs(s["players"][b["base"]]["x"]-b["x"]) <= 30, "missed projected catch")
             if gate and not previous[2]:
                 check(previous[1] == 7 and not s["players"][b["base"]]["vx"],
                       "load was not braked before locking")

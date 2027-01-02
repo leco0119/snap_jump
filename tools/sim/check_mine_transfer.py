@@ -9,7 +9,7 @@ from check_mine_ride import JUMP, LEFT, PAUSE, RIGHT, require
 from check_mine_routes import RUN, Train, moving_ticks, route, verify_packet
 from duo import GenericHostRuntime, PROJECT
 from duo_codec import Codec
-from mine_demo import hook_groups, hook_stretch, runaway_order
+from mine_demo import centre, hook_groups, hook_stretch, runaway_order
 
 
 def stop(host, count, section):
@@ -127,7 +127,7 @@ def check_changed_partners(host):
     # Mixed choices, then deliberately run the *other* downhill assignment.
     ride = Train(host, 6, RUN)
     ride.replay(route(6, RUN, 1, flips=17))
-    s = ride.replay(route(6, RUN, 2)[:144])
+    s = ride.replay(route(6, RUN, 2)[:centre(6, RUN, 2)])
     require(s["retry"] and s["mine"]["beam"], ("unchanged downhill script worked", s))
     m = ride.advance((), s["retry"])["mine"]
     require(m["section"] == 2 and not m["step"] and not m["linked"] and m["flips"] == 17 and

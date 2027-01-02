@@ -29,8 +29,8 @@ kbd{font:700 13px/1.4 system-ui;border:1px solid #c0bba6;border-bottom-width:2px
 .stage{align-items:stretch;gap:20px}
 .game{width:min(56%,508px);flex-shrink:0;display:flex;flex-direction:column;gap:14px}
 .shell{border:3px solid var(--ink);padding:10px;background:#344768;box-shadow:0 5px var(--ink),inset 0 2px #ffffff45;border-radius:27px}
-.screen{overflow:hidden;position:relative;border-radius:15px;outline:2px solid var(--ink)}
-canvas{display:block;width:100%;aspect-ratio:1;cursor:pointer;touch-action:manipulation;background:#91dfeb}
+.screen{overflow:visible;position:relative;border-radius:15px;outline:2px solid var(--ink)}
+canvas{display:block;width:100%;border-radius:inherit;aspect-ratio:1;cursor:pointer;touch-action:manipulation;background:#91dfeb}
 .notice{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#1a2a42a3;font-weight:bold;color:white;font-size:21px;gap:12px}
 .notice[hidden],button[hidden]{display:none}
 .notice button{background:var(--gold);font-size:16px}
@@ -167,7 +167,20 @@ footer b{color:var(--ink)}
   --pressed:var(--coat,#56bcff)
 }
 .controls [data-corner="right"]{left:calc(100% * 428 / 480)}
-/* The small signs move on press. The larger, circular touch targets stay fixed. */
+/* Extend the contact to the glass edges without moving or scaling the signs.
+   Pseudo-elements belong to the same button, including in Duo and Six. */
+.controls button::before{
+  content:"";position:absolute;pointer-events:inherit;
+  width:calc(100% * 118 / 91.2);height:calc(100% * 128 / 91.2);
+  bottom:calc(-100% * 4.8 / 91.2);left:calc(-100% * 16.8 / 91.2)
+}
+.controls [data-bit="2"]::before{left:auto;right:calc(-100% * 16.8 / 91.2)}
+.controls [data-bit="4"]::before{
+  width:calc(100% * 144 / 98);height:calc(100% * 240 / 98);
+  bottom:auto;top:calc(-100% / 98);left:calc(-100% * 3 / 98)
+}
+.controls [data-corner="right"]::before{left:auto;right:calc(-100% * 3 / 98)}
+.controls button[hidden]{display:none}
 .controls .sign{
   width:67%;aspect-ratio:1.32;display:grid;place-items:center;
   pointer-events:none;border-radius:20% / 26%;background:#142441ad;
@@ -924,14 +937,14 @@ function mineHint(s){
   if(m.level===10&&(!m.step||mineSaved))
     return ['按方向键发车。按住 → 躲软灯，后面的实心低梁也要低头。','朝高石前的队友压，双箭头的车点跳。','棚下只能小跳，压向远离队友的一边。'][m.section-1];
   if(m.level===12&&(!m.step||mineSaved))
-    return ['按方向键发车。到矿灯下商量谁先接钩。','车序已换，下坡后每拍 0.8 秒。找新邻车交班。','三处断轨之间有矮棚。全队共用一只保险钩，记得自己点跳。'][m.section-1];
+    return ['按方向键发车。到矿灯下商量谁先接钩。','车序已换，先帮邻车跳高，空轨后小跳。','先过矮棚再越断轨。全队共用一只保险钩，记得自己点跳。'][m.section-1];
   const lead=m.order[0]+1, tail=m.order.at(-1)+1;
   if(!m.step)return m.section>1?'第 '+m.section+' 段重试，仍由 '+lead+' 号领车。按键发车，R 重开整关。':
     '按键发车，按住 ← / → 低头帮邻车。过矿灯后尾车领队，按键跟着帽号走。';
   if(m.rotating||mineSaved)return '矿灯已亮！'+lead+' 号从车尾接棒，'+tail+' 号守车尾。看自己的新邻居。';
   const moves=m.order.map(i=>m.action[i]?(i+1)+(m.queued[i]?'已按跳':
     ['','←压','→压','小跳','高跳'][m.action[i]]):'').filter(Boolean);
-  return moves.reverse().join('　')||'等车尾通过';
+  return moves.reverse().join('　')||'空轨，松手看下一组';
 }
 function mineCue(s){
   const m=s.mine;
@@ -1069,12 +1082,12 @@ function parcelHelp(s){
         (hat+1)+' 号挡住了落点。可以让开，也可以等另一趟。',
         retry+'下次先让 '+(hat+1)+' 号挪开，或者换个地方接。');
     if(rider.x<b.bar&&hat===b.base)
-      return pick('碰到了，没接稳','底座要跑进影子再收脚。回包裹旁重试。',
-        '接人要顺着箭头跑几步，停在两道黄线之间。',
-        retry+'脱钩后顺着箭头跑，脚印进影子就松开方向键。');
+      return pick('碰到了，没接稳','底座要在影子里停稳。回包裹旁重试。',
+        '先停在杆左，等吊钩停住再让搭档点跳。',
+        retry+'下次等顶牌变绿再点跳，接稳之前别动。');
     return pick('包裹掉了','在包裹旁重新搭肩，这一棒再试一次。',
-      '脱钩后，原来的底座得顺着包裹跑几步，在影子里站稳。',
-      retry+'接人时跑进影子再收脚。');
+      '原来的底座在杆左站稳，等影子靠近。',
+      retry+'等绿灯，接到人先别动。');
   }
   const r=s.mail.reel;
   if(r?.gear&&b.mode===1){
@@ -1096,6 +1109,7 @@ function parcelHelp(s){
   if(b.mode===6)return pick('正在够吊钩','让包裹挂上去。','看包裹能不能碰到钩尖。',
     top+'先松开跳键。挂住后，再点跳才会脱钩。');
   if(b.mode===5){
+    if(b.aligned)return ['吊钩已停，再点跳',base+'站稳别动，'+top+'松开跳键再点一次，落回搭档肩上。等杆打勾再向左走。'];
     const away=b.dir<0;
     const canLand=b.x<b.bar&&b.landing<b.bar;
     // A nearby crew can make room or wait for a different catch. Proximity
@@ -1105,8 +1119,8 @@ function parcelHelp(s){
         '下一棒挪一挪，或者看看吊钩折返时的落点。',
         next+'让出落点，或等下一趟。'+top+'确认后点跳脱钩，'+base+'跑进影子收脚。');
     return pick(away?'吊钩向左 · 去程':'吊钩向右 · 回程',
-      canLand?'上层再点跳就会脱钩。商量好在哪儿接，底座跑进影子收脚。':'等包裹和影子都过杆。来不及就等吊钩折返。',
-      '虚线指向落点。'+(away?'追不上可以等它回来。':'折返后包裹也会往回飘。')+'跑进影子记得收脚。',
+      base+'先到杆左'+(s.count===2?'的 B 或 C 垫':'')+'停稳。顶牌变绿后，'+top+'再点跳落下。',
+      '底座先站稳，影子靠近时吊钩会停。也可以商量好，向左追接或折返向右迎。',
       !canLand?'等包裹和落点都到杆左。'+top+'再点跳脱钩，'+base+'跑进影子就收脚。':
       top+'确认落点再点跳脱钩。'+base+(away?'向左追接':'向右迎接')+'，跑进影子就松开方向键。');
   }
@@ -1114,8 +1128,8 @@ function parcelHelp(s){
     base+'和 '+top+'都松开方向键，在影子里站稳再出发。');
   const side=b.swing<0?'左':'右';
   return pick('已脱钩，还没接稳',hookTrip(b)+'，让 '+base+'跑进影子再收脚。',
-    '跟着包裹连跑几步，进了影子就收脚，别来回晃。',
-    base+'向'+side+'连跑，脚印进影子就松手，别反向跑。');
+    '在落点等也能接到。队友落肩后站稳，等杆打勾。',
+    base+'对准影子站稳。还差一点就往'+side+'补一步，接到后松方向键。');
 }
 // Routes are mirrored. Index by the letter, so the right-hand team
 // sends blue to the middle but catches RED on its way out.
@@ -1281,7 +1295,7 @@ function mailStatus(s,i){
       if(b.mode===7&&(i===b.top||i===b.base))return '收脚';
       if(i===b.top)return b.mode===5?'已挂钩':b.mode===6?'够吊钩':b.mode===2?'已脱钩':b.mode===1?'抱包裹':'上层';
       if(i===b.base&&(b.mode===5||b.mode===6))return '选落点';
-      if(i===b.base&&b.mode===2)return b.run>=b.run_need?'接应中':b.swing<0?'向左追':'向右迎';
+      if(i===b.base&&b.mode===2)return Math.abs(b.landing-s.players[i].x)<30?'站稳接住':b.swing<0?'向左追':'向右迎';
     }
     if(helpLevel<2)return i===b.top?(b.mode===2?'空中':'上层'):i===b.base?'底座':'接应';
     if(i===b.top)return b.mode===2?'空中':b.mode===1?'抱紧包裹':'跳上肩';
@@ -2495,7 +2509,7 @@ function show(s){
     label($('#progress'),'四章 · 十六关');
     label($('#mechanism'),intro?'一起出发':'选好关卡，再选人数');
     label($('#task'),intro?'点小人试试借肩跳':'想从哪里开始？');
-    label($('#tip'),intro?'点蓝帽或橙帽，看看谁跳得更高。随时点「一起出发」选关。':'点屏幕上的关卡，再选队伍人数。左上角可以返回主页。');
+    label($('#tip'),intro?'点蓝帽或橙帽，让他踩着搭档的肩膀敲铃。点「一起出发」选关。':'点屏幕上的关卡，再选队伍人数。左上角可以返回主页。');
     label($('#first'),intro?'点「一起出发」进入选关页。':'点击关卡，选择人数。');
   }
 }

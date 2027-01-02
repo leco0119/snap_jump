@@ -19,7 +19,7 @@ async function play(page, level, seat, { trial = false, handoff = false, rescue 
   }
 
   const gates = new Set(), caught = new Set();
-  const deadline = Date.now() + 85000;
+  const deadline = Date.now() + 145000;
   while (Date.now() < deadline) {
     // Read the same native frame as the controller. Send only the active player's keys.
     const s = await page.evaluate(() => ({
@@ -31,7 +31,7 @@ async function play(page, level, seat, { trial = false, handoff = false, rescue 
     if (s.phase === 'won') {
       await lean();
       assert.equal(s.cleared & (1 << (level - 1)), 0, 'practice awarded a mark');
-      assert.equal(jumps, level === 10 ? 2 : 11);
+      assert.equal(jumps, level === 10 ? 2 : 5);
       assert.equal(gates.size,level===10?0:2);
       assert.equal(caught.size,gates.size);
       if(level===12)assert.equal(s.m.flips,first?1:0);

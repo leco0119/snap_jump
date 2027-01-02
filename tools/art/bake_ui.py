@@ -15,7 +15,7 @@ SIDE = 28
 
 def glyphs():
     chars = set("0123456789- /%")
-    for name in ("guide.inc", "pocket_view.inc", "mine_view.inc"):
+    for name in ("guide.inc", "pocket_view.inc", "mine_view.inc", "mail_view.inc", "title_view.inc"):
         source = (PRIVATE / name).read_text(encoding="utf-8")
         for literal in re.findall(r'"([^"\r\n]*)"', source):
             if any(ord(c) >= 128 for c in literal):

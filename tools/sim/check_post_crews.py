@@ -161,7 +161,12 @@ def reel(h, n):
                     k[0] = 0
                 changed.append((k, ""))
             result = play(h, n, 8, changed)[-1]["mail"]["box"]
-            passed = case == "occupied" and gear == 1
+            # The short-route carrier can brake on a longer cable too, as
+            # long as the actual landing is on the right hat.
+            passed = case in ("occupied", "wrong bumper") and gear == 1
+            if case == "wrong bumper" and gear == 2:
+                assert not result["leg"] and not result["drops"] and result["mode"] == 5, result
+                continue  # A red trajectory keeps the rider safely on the hook.
             assert result["leg"] == int(passed) and result["drops"] == int(not passed), (case, result)
 
 

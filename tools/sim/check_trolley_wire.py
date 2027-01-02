@@ -117,16 +117,14 @@ def check(host):
     miss = until(lambda b, s: b["mode"] == DROP)["mail"]["box"]
     require(miss["drops"] == 1 and not (miss["swing"] or miss["run"] or miss["gate"]),
             "miss left a latch or drift")
-    for direction, target, run in ((-1, 144, LEFT), (1, 200, RIGHT)):
+    for direction, target, run in ((-1, 144, LEFT), (1, 203, RIGHT)):
         codec.load(seed)
         last = None
-        # Reserve a running start on the trailing side of each shadow.
-        origin = target - direction*59
-        position = host.metadata()["players"][1]["x"]
-        if position > origin:
-            until(lambda b, s: s["players"][1]["x"] <= origin + 5, (0, LEFT))
-        else:
-            until(lambda b, s: s["players"][1]["x"] >= origin - 5, (0, RIGHT))
+        # Reach the takeoff point while the hook is still on the opposite
+        # side of the track. A waiting base under the path will stop it.
+        until(lambda b, s: b["clock"] == (155 if direction < 0 else 12))
+        for _ in range(66 if direction < 0 else 90):
+            step((0, LEFT))
         until(lambda b, s: b["dir"] == direction and abs(b["landing"] - target) <= 2
               and not s["players"][1]["vx"])
         launch = step((JUMP, run))["mail"]["box"]

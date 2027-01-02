@@ -123,7 +123,7 @@ def drive(host, n, level):
     # Silence is only a review cue. A stationary guard can be doing
     # essential work, and a sequential replay may artificially wait.
     quiet, longest = [0]*n, [0]*n
-    for t in range(4000):
+    for t in range(6000):
         if frames is not None:
             commands = frames[t]
         else:

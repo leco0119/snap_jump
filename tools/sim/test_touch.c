@@ -9,21 +9,14 @@
 #error "Enable assertions when testing touch controls"
 #endif
 
-static bool inside(int x, int y, double cx, double cy, double d)
-{
-    double dx=x-cx*SJ_SIZE, dy=y-cy*SJ_SIZE, r=d*SJ_SIZE/2;
-    return dx*dx+dy*dy<=r*r+1e-8;
-}
-
 static void test_layout(bool intro)
 {
     for (int y=0;y<SJ_SIZE;++y) {
         for (int x=0;x<SJ_SIZE;++x) {
             int key=0;
-            if (inside(x,y,52./480,50./480,98./480) ||
-                inside(x,y,428./480,50./480,98./480)) key=SJ_JUMP;
-            if (!intro && inside(x,y,.13,.895,.19)) key=SJ_LEFT;
-            if (!intro && inside(x,y,.87,.895,.19)) key=SJ_RIGHT;
+            if (y<240 && (x<144 || x>=336)) key=SJ_JUMP;
+            if (!intro && y>=352 && x<118) key=SJ_LEFT;
+            if (!intro && y>=352 && x>=362) key=SJ_RIGHT;
             assert(sj_pad_at(x,y,intro)==key);
         }
     }
@@ -35,8 +28,8 @@ static void test_chord(void)
 {
     sj_touch_t t={0};
     assert(!sj_touch_has(&t,0) && sj_touch_mask(&t)==0);
-    assert(sj_touch_update(&t,0,418,430,true,false)==SJ_RIGHT);
-    assert(sj_touch_update(&t,178,52,50,true,false)==(SJ_RIGHT|SJ_JUMP));
+    assert(sj_touch_update(&t,0,479,479,true,false)==SJ_RIGHT);
+    assert(sj_touch_update(&t,178,143,239,true,false)==(SJ_RIGHT|SJ_JUMP));
     // Host resends both contacts, and the player slides across to the left.
     assert(sj_touch_update(&t,178,52,50,true,false)==(SJ_RIGHT|SJ_JUMP));
     assert(sj_touch_update(&t,0,62,430,true,false)==(SJ_RIGHT|SJ_JUMP));
@@ -66,9 +59,9 @@ static void test_handoff(void)
 {
     for (int last=0; last<2; ++last) {
         sj_touch_t t={0};
-        assert(sj_touch_update(&t,0,52,50,true,false)==SJ_JUMP);
+        assert(sj_touch_update(&t,0,52,225,true,false)==SJ_JUMP);
         assert(sj_jump_sides(&t)==1);
-        assert(sj_touch_update(&t,1,428,50,true,false)==SJ_JUMP);
+        assert(sj_touch_update(&t,1,336,239,true,false)==SJ_JUMP);
         assert(sj_jump_sides(&t)==3);
         assert(sj_touch_update(&t,1-last,0,0,false,false)==SJ_JUMP);
         assert(sj_jump_sides(&t)==(1u<<last));

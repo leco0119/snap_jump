@@ -125,10 +125,14 @@ Its synthetic clock test checks the measurement calculation only.
 | 168 | Toggle local sound. |
 | 169 | Open the native title on a fresh single-console Host before enabling touch. Headless gameplay replays can start directly in 1-1. |
 
-The [title study](../../docs/concepts/title.html) supplies the layers, poses and
-motion curves. Run `node tools/art/bake_title.cjs` with Playwright and Edge on
-Windows to regenerate `private/title_art.inc`. The game draws RGB565 layers
-and samples the two 336-step jump paths in C without a browser.
+The title screen uses the meadow's hills, clouds, windmill, turf and flowers.
+The two hats and bell come from the same SVGs as the in-game sprites, drawn
+at 1.5×. The [title study](../../docs/concepts/title.html) supplies the hand
+lettering and the two 336-step jump paths. After changing a character or bell,
+run `node tools/art/bake.cjs` for the world and `node tools/art/bake_title.cjs`
+for the title (Playwright and Edge on Windows). Importing the world art in the
+title script never rewrites `private/art.inc`. The native renderer handles
+the scene, pressure plate, spark timing, hit targets and linked status.
 
 Custom commands take effect on press. Out-of-range seats are ignored.
 The multiplayer launcher handles code 86 by restarting the current post
@@ -153,7 +157,9 @@ on contact. Menu choices commit on release, and a slide off cancels the tap.
 Pointer-only switching keeps charged nets until the original owner takes
 control again. Pause cancels all nets. The optional `ui` diagnostic exposes
 the page, hint tier, fixed `layout` value `corners`, sound state and preserved net mask.
-Both upper jump pads map to one jump action. Each contact retains its
+Both upper jump pads map to one jump action. They cover the outer 144 pixels
+on each side from row 0 through 239. The two 118 × 128 direction pads start
+at row 352, leaving a gap below the jump zones. Each contact retains its
 original pad for highlighting. Releasing the last jump contact ends the hold.
 Native controls and options are local. The TCP controller retains its own
 per-seat input layer and does not send menu events to peers.

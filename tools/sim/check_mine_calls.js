@@ -29,7 +29,7 @@ async function observe(page) {
       return '';
     }
     out.cards=order.map((seat,pos)=>{
-      const x=330-54*pos;
+      const x=order.length===6?355-46*pos:330-54*pos;
       return [read(seat,x),read(order[pos^1],x)];
     });
     return out;
@@ -43,7 +43,7 @@ async function play(page,level,n) {
     v.state.level===l&&!v.state.mine.step),[level,seq]);
   await page.keyboard.press('d',{delay:150});
   await page.waitForFunction(()=>views.every(v=>v.state.mine.step>0),null,{timeout:3000});
-  const held = new Map(), deadline=Date.now()+90000;
+  const held = new Map(), deadline=Date.now()+145000;
   let last='', calls=0, catches=0;
   async function release() {
     await Promise.all([...held.values()].map(k=>page.keyboard.up(k)));
@@ -61,7 +61,7 @@ async function play(page,level,n) {
       assert.ok(!s.retry&&!s.hung, JSON.stringify({level, n, last,s}));
       if (s.phase==='won') {
         await page.waitForFunction(()=>views.every(v=>v.state.phase==='won'));
-        assert.equal(calls,n*(level===12?25:21));
+        assert.equal(calls,n*(level===12?15:12));
         assert.equal(catches,level===12?n*2:0);
         console.log('PASS',n,'players',level,'calls',calls,'hook replies',catches, 'order',s.order);
         return;

@@ -718,11 +718,11 @@ static int state_json(const void *value, char *out, size_t cap)
                 ",\"box\":{\"x\":%u,\"leg\":%u,\"legs\":%u,\"mode\":%u,\"gate\":%u,\"drops\":%u,"
                 "\"base\":%u,\"top\":%u,\"bar\":%d,\"next_base\":%d,\"next_top\":%d,"
                 "\"hook\":%d,\"dir\":%d,\"landing\":%d,\"rail_left\":%d,\"rail_right\":%d,"
-                "\"swing\":%d,\"run\":%u,\"run_need\":%u,\"gear\":%u,\"clock\":%u}",
+                "\"swing\":%d,\"run\":%u,\"run_need\":%u,\"aligned\":%s,\"gear\":%u,\"clock\":%u}",
                 b->x,b->leg,legs,b->mode,b->gate,b->drops,sj_parcel_base(g,b->leg),
                 sj_parcel_top(g,b->leg),sj_parcel_bar(g,b->leg),
                 j<legs?(int)sj_parcel_base(g,j):-1,j<legs?(int)sj_parcel_top(g,j):-1,
-                h.x,h.dir,h.landing,h.left,h.right,b->swing,b->run,(unsigned)SJ_CATCH_RUN,
+                h.x,h.dir,h.landing,h.left,h.right,b->swing,b->run,(unsigned)SJ_CATCH_RUN,h.aligned?"true":"false",
                 b->gear,b->clock);
             if (n<0 || (size_t)n+3>cap-(size_t)len) return -1;
             len+=n;

@@ -208,7 +208,7 @@ async function main(url){
     let held='',last='';
     const changed=new Set();
     const order=Array.from({length:count},(_,i)=>i);
-    for(let start=Date.now();Date.now()-start<65000;){
+    for(let start=Date.now();Date.now()-start<115000;){
       const s=await page.evaluate(()=>({m:state.mine,retry:state.retry,phase:state.phase}));
       const m=s.m,beat=m.section+'-'+m.beat,a=m.action[0];
       assert.equal(s.retry,0,JSON.stringify(m));

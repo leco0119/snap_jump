@@ -5,11 +5,13 @@ enum { ARRIVAL_DISTANCE=12 };
 
 /* One entry per coupler. The arrows are suggested pedals for a low beam.
  * Physics only checks actual clearance, so other valid assists still work. */
-static const char *const tracks[SJ_MINE_SECTIONS]={"<s>H<", ">H<s>H<", "<s>H<s>H<"};
+/* Each rock travels with its two levers. Six car lengths between rocks
+ * means even a full train only calls one jumper at a time. */
+static const char *const tracks[SJ_MINE_SECTIONS]={"<s>", ">H<", "<s>...>H<"};
 /* A weight rail sits one coupler beyond the first log and the final gap. */
 static const char *const first_ride[SJ_MINE_SECTIONS]={"o", "o.o", "_"};
 static const char *const headroom[SJ_MINE_SECTIONS]={"l..>", ">H<", "<s>"};
-static const char *const runaway[SJ_MINE_SECTIONS]={"<s>H<", ">H<s>H<", "<s>X<s>X<s>X<"};
+static const char *const runaway[SJ_MINE_SECTIONS]={"<s>", ">H<...<s>", "<s>...>X<"};
 
 static const char *const *course_for(const sj_game_t *g)
 {
@@ -84,7 +86,17 @@ static unsigned track_length(const char *const *course, unsigned section)
 
 int sj_mine_interval(const sj_game_t *g, unsigned section)
 {
-    return g->level==SJ_RUNAWAY && section>=2 ? SJ_FAST_PITCH : SJ_PITCH;
+    if (g->level!=SJ_MINE && g->level!=SJ_RUNAWAY) return SJ_PITCH;
+    int interval=SJ_CALL_BEAT+((int)g->count-SJ_MIN)*SJ_EXTRA_PLAYER;
+    if (g->level==SJ_RUNAWAY && section>1 && section<=SJ_MINE_SECTIONS)
+        interval-=((int)section-1)*SJ_DOWNHILL_GAIN;
+    return interval;
+}
+
+int sj_mine_approach(const sj_game_t *g, unsigned section)
+{
+    /* Start the first playable cue at tick 99 at every speed. */
+    return SJ_APPROACH+sj_mine_interval(g,section)-SJ_PITCH;
 }
 
 int sj_mine_cue(const sj_game_t *g)
@@ -96,7 +108,7 @@ static unsigned end_step(const sj_game_t *g, unsigned section)
 {
     unsigned n=track_length(course_for(g),section);
     if (!n || g->count<SJ_MIN || g->count>SJ_MAX) return 0;
-    return SJ_APPROACH+(n+g->count-2)*sj_mine_interval(g,section)+SJ_RUNOUT;
+    return sj_mine_approach(g,section)+(n+g->count-2)*sj_mine_interval(g,section)+SJ_RUNOUT;
 }
 
 sj_mine_route_t sj_mine_route(const sj_game_t *g, unsigned section)
@@ -188,12 +200,13 @@ int sj_mine_action(const sj_game_t *g, unsigned seat, int beat)
 
 int sj_mine_beat(const sj_game_t *g, int *due)
 {
-    int passed=g->mine.step-SJ_APPROACH-SJ_DUCK_RADIUS;
+    int approach=sj_mine_approach(g,g->mine.section);
+    int passed=g->mine.step-approach-SJ_DUCK_RADIUS;
     int interval=sj_mine_interval(g,g->mine.section);
     int beat=passed<=0 ? 1 : 2+(passed-1)/interval;
     int total=(int)(g->count+sj_mine_route(g,g->mine.section).length-1);
     if (beat>total) beat=total;
-    *due=SJ_APPROACH+(beat-1)*interval-g->mine.step;
+    *due=approach+(beat-1)*interval-g->mine.step;
     return beat;
 }
 
@@ -382,7 +395,7 @@ static void check_car(sj_game_t *g, unsigned i)
 {
     sj_mine_t *m=&g->mine;
     int interval=sj_mine_interval(g,m->section);
-    int distance=m->step-SJ_APPROACH-position(g,i)*interval;
+    int distance=m->step-sj_mine_approach(g,m->section)-position(g,i)*interval;
     if (distance < -SJ_DUCK_RADIUS) return;
     unsigned index=(distance+SJ_DUCK_RADIUS)/interval;
     int offset=distance-(int)index*interval;

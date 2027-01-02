@@ -156,10 +156,13 @@ static const char *guide_parcel(const sj_game_t *g,unsigned tier)
                sj_parcel_top(g,b->leg)==sj_parcel_top(g,b->leg+1) ?
                "靠近下一位底座交包\n乘客跳到新底座肩上" : "下一组在杆右搭肩\n靠近交包";
     if (b->mode==SJ_BOX_SETTLE) return "接到了，松方向键\n等红白杆打勾再走";
-    if (b->mode==SJ_BOX_AIR) return "底座顺箭头跑进影子\n接触时松开方向键";
-    if (b->mode==SJ_BOX_HOOK)
-        return guide_pick(tier,"商量在哪接，何时松钩","向左追或折返时向右迎\n让下一组先让出落点",
-                          base ? "顺箭头跑进影子\n碰到队友就松方向键" : "等落点和包裹都过杆\n底座跑起来，乘客再点跳");
+    if (b->mode==SJ_BOX_AIR) return "底座在影子里站稳\n接住后等杆打勾";
+    if (b->mode==SJ_BOX_HOOK) {
+        if (sj_parcel_hook(g).aligned) return "底座别动，乘客再点跳\n等杆打勾再向左走";
+        return guide_pick(tier,"底座到杆左站稳\n牌变绿，乘客再点跳",
+                          "站稳等钩停，也能跑着接\n让下一组先让出落点",
+                          base ? "站在杆左等影子靠近\n接住等杆打勾再走" : "先松跳键，等顶牌变绿\n再点一次跳落回搭档头上");
+    }
     if (b->mode==SJ_BOX_BOARD) return "等挂上钩再约落点\n松开跳键不会脱钩";
     return guide_pick(tier,"把包裹送过红白杆","原来的底座还得接住人\n先约好在哪接",
                       "等钩靠近，乘客在杆右跳\n挂上后再点跳才会脱钩");
@@ -287,7 +290,7 @@ static const char *guide_mine(const sj_game_t *g,unsigned tier)
                           m->step<SJ_APPROACH+SJ_PITCH ? "二号按住右键\n一号等双箭头亮起再跳" : "一号按住左键\n二号等双箭头亮起再跳");
     if (g->level==SJ_HEADROOM && m->section==1)
         return guide_pick(tier,"低头通过吊灯和低梁","吊灯能扶正\n碰上低梁就要重试","按住右键低头\n等完全过梁再松手");
-    return guide_pick(tier,g->level==SJ_RUNAWAY && m->section==3 ? "越过三道断轨\n全队共用一次保险钩" :
+    return guide_pick(tier,g->level==SJ_RUNAWAY && m->section==3 ? "越过断轨\n全队共用一次保险钩" :
                       g->level==SJ_RUNAWAY ? "到矿灯下换手接钩\n先商量谁压谁跳" :
                       "整列通过，点亮矿灯\n看好车序和帽号",
                       "邻车前面是高石还是矮棚？\n想好要不要帮他跳高",

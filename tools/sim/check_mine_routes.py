@@ -11,7 +11,7 @@ from check_mine_ride import COUNT, JUMP, LEFT, PAUSE, RIGHT, Ride, require
 from duo import GenericHostRuntime, PROJECT
 from duo_codec import Codec
 from duo_snapshot import snapshot_room
-from mine_demo import APPROACH, COURSES, PITCH, fixed_script, fixed_stretch, frames, hook_groups, runaway_order
+from mine_demo import centre, interval, COURSES, fixed_script, fixed_stretch, frames, hook_groups, runaway_order
 
 HEAD, RUN = 10, 12
 PRACTICE = {HEAD: 148, RUN: 149}
@@ -23,8 +23,7 @@ def route(n, level, section, flips=0):
 
 
 def moving_ticks(n, level, section):
-    pitch = 48 if level == RUN and section > 1 else PITCH
-    return APPROACH + (n + len(COURSES[level][section-1]) - 2)*pitch + 24
+    return centre(n, level, section, n + len(COURSES[level][section-1]) - 2) + 24
 
 
 class Train(Ride):
@@ -132,16 +131,16 @@ def check_handoff(host):
         require(s["mine"]["section"] == 3 and not s["retry"], ("handoff failed", n))
 
 
-def ramp_tick(beat):
-    return APPROACH + 48*beat
+def ramp_tick(n, beat):
+    return centre(n, RUN, 3, beat)
 
 
 def miss(n, beat, positions, *, jump=True):
     """Take weight off the named positions, still ducking under each beam."""
-    at = ramp_tick(beat)
+    at = ramp_tick(n, beat)
     seats = runaway_order(n, 3)
     rows = route(n, RUN, 3)
-    for t in range(at-39, at+1):
+    for t in range(at-interval(n, RUN, 3)+9, at+1):
         keys = list(rows[t-1])
         for pos in positions:
             # A full reversal would also boost the next rider into a roof.
@@ -158,19 +157,20 @@ def miss(n, beat, positions, *, jump=True):
 
 def check_rescue(host):
     codec = Codec(host)
-    first = ramp_tick(3)
+    first = ramp_tick(2, 7)
     cars = runaway_order(6, 3)
     r = Train(host, 2, RUN, 3)
-    s = r.replay(miss(2, 3, [0], jump=False))
+    s = r.replay(miss(2, 7, [0], jump=False))
     require(s["retry"] and s["mine"]["missed"] == 1 and not s["mine"]["used"],
             "free rescue or wrong feedback for missing jump")
     r = Train(host, 6, RUN, 3)
-    s = r.replay(miss(6, 7, [0, 4]))
-    both = (1<<cars[0]) | (1<<cars[4])
-    require(s["retry"] and s["mine"]["rock"] == both and not s["mine"]["hung"], "double miss")
+    # Only one car can see a jump at once, even on the full train.
+    s = r.replay(route(6, RUN, 3)[:ramp_tick(6, 7)])
+    require(sum(a>=3 for a in s["mine"]["action"]) == 1 and
+            s["mine"]["source"][cars[0]] == 1<<cars[1], "overlapping ramp calls")
 
     r = Train(host, 2, RUN, 3)
-    held = [(JUMP if i>=first-39 else a, b) for i, (a, b) in enumerate(miss(2, 3, [0]), 1)]
+    held = [(JUMP if i>=first-interval(2, RUN, 3)+9 else a, b) for i, (a, b) in enumerate(miss(2, 7, [0]), 1)]
     s = r.replay(held)
     require(s["mine"]["hold"] == 240 and s["mine"]["hung"] == 1, "missing hook")
     verify_packet(host, codec, s, ((28, 3), (28, 15), (29, 0), (29, 241)))
@@ -184,19 +184,19 @@ def check_rescue(host):
     m = r.advance((), 96)["mine"]
     require(m["section"] == 3 and not (m["used"] or m["step"]), "hook not replenished")
     r.advance((RIGHT, 0))  # After a failed rescue the train waits at lamp 3.
-    r.replay(miss(2, 3, [0])[1:])
+    r.replay(miss(2, 7, [0])[1:])
     require(not r.advance((JUMP, LEFT))["mine"]["resuming"], "wrong neighbour direction")
     r.advance((0, RIGHT), 6)
     s = r.advance((JUMP, RIGHT))
     require(s["mine"]["resuming"] and s["mine"]["source"][0] == 2, ("rescue", s["mine"]))
     verify_packet(host, codec, s, ((29, 73),))
     r.advance((0, RIGHT), 72)
-    require(r.replay(miss(2, 7, [0])[first:])["retry"], "second hook in one attempt")
+    require(r.replay(miss(2, 8, [1])[first:])["retry"], "second hook in one attempt")
 
-    # A centre cart can take two hands at once. The car under the adjacent
-    # canopy must resume exactly the same small arc after the rescue.
+    # Both neighbours can still pull the same middle rider. Cars outside
+    # the current group remain grounded through the rescue.
     r = Train(host, 6, RUN, 3)
-    rows = miss(6, 5, [2])
+    rows = miss(6, 9, [2])
     s = r.replay(rows)
     require(s["mine"]["hung"] == cars[2]+1, ("middle catch", s["mine"]))
     levers = [0]*6
@@ -208,7 +208,7 @@ def check_rescue(host):
     require(max(saved["mine"]["action"]) <= RIGHT, "second jump prompted during relaunch")
     resumed = r.advance(levers, 72)
     lead = cars[0]
-    require(s["mine"]["air"][lead] and resumed["mine"]["air"][lead] == s["mine"]["air"][lead] and
+    require(not s["mine"]["air"][lead] and not resumed["mine"]["air"][lead] and
             resumed["players"][lead]["y"] == s["players"][lead]["y"], "other jump advanced")
     require(r.replay(route(6, RUN, 3)[len(rows):])["phase"] == "won", "resumed wrong step")
 
@@ -242,15 +242,19 @@ def solo_transfer(r, n, seat):
 
 def check_assist_feedback(host):
     # For both speeds, compare the last successful press with the very next tick.
-    for level, center, interval in ((11, 360, 54), (RUN, 240, 48)):
+    for level in (11, RUN):
+        pitch = interval(2, level, 2)
+        center = centre(2, level, 2, 2)
         for lead, key in ((20, LEFT), (19, LEFT), (20, RIGHT)):
+            helper = 1  # Tail leads after the first transfer.
             if level == 11:
                 r = Ride(host, 2)
                 host.action(145, True)
-                rows = frames(2, 1)
-                helper = 0
+                host.action(21, True)
+                host.action(32+helper*8+RIGHT, True)
+                r.replay([(0, row[helper]) for row in frames(2, 1)])
+                rows = frames(2, 2)
             else:
-                helper = 1  # Tail leads after the first transfer.
                 r = Train(host, 2, RUN, active=helper)
                 host.action(32+helper*8+RIGHT, True)
                 rows = route(2, RUN, 1)[:moving_ticks(2, RUN, 1)]
@@ -258,8 +262,8 @@ def check_assist_feedback(host):
                 solo_transfer(r, 2, helper)
                 rows = route(2, RUN, 2)
             prefix = (0,)*helper
-            r.replay([prefix+(row[helper],) for row in rows[:center-interval+8]])
-            r.advance(prefix+(0,), interval-9-lead)
+            r.replay([prefix+(row[helper],) for row in rows[:center-pitch+8]])
+            r.advance(prefix+(0,), pitch-9-lead)
             m = r.advance(prefix+(key,), lead-14)["mine"]
             require(m["step"] == center-15 and m["air"][1-helper], "missing launch")
             require(m["press"][helper] == lead-14, "incorrect charge at launch")
@@ -279,20 +283,22 @@ def check_assist_feedback(host):
 def check_downhill_taps(host):
     # The first fast high jump follows a beam. Tap for just one tick when
     # the wheel meets the stripe, midway through the cue, or at the last tick.
-    for lead in (39, 31, 8):
+    center = centre(2, RUN, 2, 1)
+    cue = interval(2, RUN, 2)-9
+    for lead in (cue, 31, 8):
         r = Train(host, 2, RUN, 2)
         keys = route(2, RUN, 2)
-        for tick in range(192-39, 193):
-            keys[tick-1] = (keys[tick-1][0], JUMP if tick == 192-lead else 0)
-        s = r.replay(keys[:192])
+        for tick in range(center-cue, center+1):
+            keys[tick-1] = (keys[tick-1][0], JUMP if tick == center-lead else 0)
+        s = r.replay(keys[:center])
         require(not s["retry"] and s["mine"]["source"][1] == 1, ("fast tap", lead))
-        s = r.replay(keys[192:])
+        s = r.replay(keys[center:])
         require(not s["retry"] and s["mine"]["step"] == moving_ticks(2, RUN, 2) and
                 s["mine"]["linked"] == 3, ("fast landing", lead))
 
 
 def held_elapsed(n, step):
-    return 144+(5+n-2)*54+24 + 144+(7+n-2)*48+24 + step
+    return moving_ticks(n, RUN, 1) + moving_ticks(n, RUN, 2) + step
 
 
 def check_tracks(host, n):
@@ -304,7 +310,10 @@ def check_tracks(host, n):
             m = s["mine"]
             order = runaway_order(n, m["section"]) if level == RUN else tuple(range(n))
             require(not s["retry"] and tuple(m["order"]) == order, (n, level, j, m))
-            require(m["cue"] == (39 if level == RUN and m["section"]>1 else 45), "bad cue")
+            require(m["cue"] == interval(n, level, m["section"])-9, "bad cue")
+            if level == RUN and not m["hung"] and not m["transfer"]:
+                require(sum(a >= 3 for a in m["action"]) <= 1, "concurrent jumps")
+                require(sum(bool(a) for a in m["action"]) <= 3, "overlapping groups")
             verify_packet(host, codec, s)
         require(s["phase"] == "won" and s["cleared"] & (1 << (level-1)), "missing mark")
         require(m["used"] == (level == RUN), "wrong demo")

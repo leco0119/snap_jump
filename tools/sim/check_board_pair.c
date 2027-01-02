@@ -209,6 +209,7 @@ static void title_checks(void)
     for (int i=0;i<SJ_TITLE_TICKS;i++) {
         frames(1);
         assert(host->ui.title.frame==guest->ui.title.frame);
+        if (host->ui.title.frame==134) shot("title-bell");
     }
     assert(!host->game.tick && !guest->game.tick);
     /* Node 2 taps first, losing both its first requests and the first
@@ -471,8 +472,8 @@ static void retry(void)
 
 static void nets(bool open)
 {
-    finger(HOST,0,52,50,open);
-    finger(GUEST,0,428,50,open);
+    finger(HOST,0,52,230,open);
+    finger(GUEST,0,428,230,open);
     frames(SJ_NET_TICKS+5);
     if (open) assert(host->game.mail.armed==3);
 }

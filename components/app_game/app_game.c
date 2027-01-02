@@ -146,7 +146,7 @@ void sj_update(sj_game_t *g)
     } else {
         ++g->elapsed;
         /* The two river endings move the hull and its riders together. */
-        if (sj_reel_ready(g)) sj_reel_step(g);
+        if (g->mail.returning || sj_reel_ready(g)) sj_reel_step(g);
         if (g->level!=SJ_RELAY || g->meadow.stage!=2) sj_motion(g);
         if (sj_is_mail(g->level)) sj_mail_step(g);
         else sj_room(g);
@@ -209,7 +209,9 @@ uint32_t sj_hash(const sj_game_t *g)
         }
         if (g->level==SJ_MAIL_RETURN) {
             ADD(g->mail.returning);
-            if (sj_reel_enabled(g)) { ADD(g->mail.parcel.gear); ADD(g->mail.parcel.clock); }
+            if (sj_reel_enabled(g) || g->mail.returning) {
+                ADD(g->mail.parcel.gear); ADD(g->mail.parcel.clock);
+            }
             if (g->mail.returning) {
                 const sj_parcel_t *box=&g->mail.parcel;
                 ADD(box->x); ADD(box->leg); ADD(box->mode); ADD(box->gate); ADD(box->drops);

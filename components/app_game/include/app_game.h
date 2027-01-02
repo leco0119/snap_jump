@@ -50,7 +50,7 @@ typedef enum {
 enum { SJ_HOOK_FEET=204, SJ_CATCH_RUN=5 };
 typedef struct {
     int left, right, x, dir, landing; /* Pixel centres, direction -1 out / +1 back. */
-    bool active;
+    bool active, clear, aligned; /* Past the bar, then held for a stationary catch. */
 } sj_hook_t;
 typedef struct {
     uint16_t x; /* Center in screen pixels, including the last drop site. */
@@ -89,7 +89,8 @@ enum {
     /* Leave 24 ticks to land before the weight rail. */
     SJ_RAIL_LEAD=SJ_PITCH-24,
     SJ_CORK_HEIGHT=24, SJ_SMALL_HEIGHT=32, SJ_ROCK_HEIGHT=70,
-    SJ_FAST_PITCH=48, SJ_DESCENT=64, SJ_HOOK_TIME=4*SJ_HZ, SJ_RELAUNCH=72
+    SJ_CALL_BEAT=102, SJ_EXTRA_PLAYER=6, SJ_DOWNHILL_GAIN=6,
+    SJ_DESCENT=64, SJ_HOOK_TIME=4*SJ_HZ, SJ_RELAUNCH=72
 };
 typedef enum {
     SJ_MINE_BEAM, SJ_MINE_ROCK, SJ_MINE_ROOF, SJ_MINE_OPEN, SJ_MINE_CORK, SJ_MINE_GAP,
@@ -233,6 +234,8 @@ unsigned sj_mine_rail(const sj_game_t *game, int beat, int due);
 /* Ticks per car length and lead of the visible cue, both in moving ticks.
  * Only the first ride buffers an additional SJ_INTRO_BUFFER ticks. */
 int sj_mine_interval(const sj_game_t *game, unsigned section);
+/* First obstacle centre, in ticks. The lift finishes before any input cue. */
+int sj_mine_approach(const sj_game_t *game, unsigned section);
 int sj_mine_cue(const sj_game_t *game);
 bool sj_mine_lesson_stop(const sj_game_t *game);
 /* Seats stay with their controllers. Positions run from the head (0) to the tail. */

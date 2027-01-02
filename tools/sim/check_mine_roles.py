@@ -12,13 +12,18 @@ from pathlib import Path
 from check_mine_ride import LEFT, RIGHT, LENGTHS, Ride, expected_order, require
 from duo import PROJECT, GenericHostRuntime
 from duo_codec import Codec
-from mine_demo import APPROACH, PITCH, frames
+from mine_demo import centre, interval, frames
 
 
 # Count only edge-car jumps where exactly one neighbour can help. Middle
 # cars can have a backup and cannot be credited for this responsibility.
-SOLE_ASSISTS = {2: [5, 5], 3: [4, 2, 4], 4: [4, 3, 1, 2],
-                5: [2, 3, 2, 1, 2], 6: [2, 1, 2, 2, 1, 2]}
+def sole_assists(n):
+    counts = [0]*n
+    for section in (2, 3):
+        cars = expected_order(n, section)
+        counts[cars[1]] += 1
+        counts[cars[-2]] += 1
+    return counts
 
 
 def seats(indices):
@@ -37,7 +42,9 @@ def check_lineup(ride, codec, count, section, route):
     host = ride.host
 
     def badge(state):
-        x = state["players"][state["active"]]["x"]
+        pitch = 46 if count == 6 else 54
+        lead = 330 if count <= 4 else (480+(count-1)*pitch)//2
+        x = lead-state["mine"]["order"].index(state["active"])*pitch
         pixels, width, _ = host.snapshot_rgb565()
         return b"".join(pixels[2*(y*width+x-18):2*(y*width+x+18)] for y in range(18, 75))
 
@@ -47,7 +54,8 @@ def check_lineup(ride, codec, count, section, route):
     lineup = badge(lift)
     if count in (2, 6):
         screenshot(host, f"{count}p-s{section}-hoist")
-    cue = APPROACH-m["cue"]
+    first = centre(count, 11, section)
+    cue = first-m["cue"]
     require(badge(ride.replay(route[36:cue-1])) == lineup, "lineup vanished before the cue")
     state = ride.replay(route[cue-1:cue])
     require(state["mine"]["due"] == m["cue"] and badge(state) != lineup, "lineup covered the cue")
@@ -56,7 +64,7 @@ def check_lineup(ride, codec, count, section, route):
     clean = codec.pack_bytes()
     # Miss the first beam, wait for the checkpoint, then launch without the lift.
     idle = (0,)*count
-    crash = ride.advance(idle, APPROACH-8-cue)
+    crash = ride.advance(idle, first-8-cue)
     require(crash["retry"] and crash["mine"]["beam"], "expected first beam collision")
     restart = ride.advance(idle, crash["retry"])
     require(not restart["mine"]["step"] and badge(restart) == lineup, "missing retry lineup")
@@ -88,7 +96,7 @@ def audit(host, count):
         previous, pedal, help_dir = None, {}, {}
         cursor = check_lineup(ride, codec, count, section, route) if section > 1 else 0
         for beat in range(1, count+length):
-            center = APPROACH + (beat-1)*PITCH
+            center = centre(count, 11, section, beat-1)
             # Demo pedals begin 28 ticks before contact. Branch just before
             # those inputs and return to the clean snapshot after each beat.
             start = center-29
@@ -100,14 +108,14 @@ def audit(host, count):
             clean = codec.pack_bytes()
             m = state["mine"]
             cars, actions = m["order"], m["action"]
-            require(not state["retry"] and not m["practice"] and m["interval"] == PITCH
+            require(not state["retry"] and not m["practice"] and m["interval"] == interval(count, 11, section)
                     and cars == expected_order(count, section) and m["beat"] == beat and not m["due"],
                     ("wrong beat", count, section, beat, m))
             changed = [i for i in cars if previous is None or previous[i] != actions[i]]
             previous = actions
             solo, choices, doubles, turns, carried = [], [], [], [], []
             faults = {}
-            if count in (3, 6) and (section, beat) == (2, 6):
+            if count in (3, 6) and (section, beat) == (2, 2):
                 screenshot(host, f"{count}p-middle")
             for pos, i in enumerate(cars):
                 action = actions[i]
@@ -132,8 +140,8 @@ def audit(host, count):
                     if rock:
                         require(rock == 1 << high[0], ("wrong rock", section, beat, i))
                         doubles.append(i)
-                if count in (3, 6) and (section, beat, i) == (2, 6, 0):
-                    require((rock, roof) == (1 << (count-1), 2), "middle reversal")
+                if count in (3, 6) and (section, beat, i) == (2, 2, 0):
+                    require((rock, roof) == (1 << (count-1), 0), "isolated reversal")
                     screenshot(host, f"{count}p-middle-reversed")
             codec.load(clean)
             # Only a train end has no second neighbour. Check both the
@@ -146,7 +154,10 @@ def audit(host, count):
                 solo.append(f"{helper+1}>{rider+1}")
                 sole_counts[helper] += 1
             buffer = "approach" if beat == 1 else "exit" if beat == count+length-1 else ""
-            require(bool(buffer) == (not any(a >= 3 for a in actions)), "unexpected quiet beat")
+            if not buffer and not any(a >= 3 for a in actions):
+                buffer = "breath"
+            require(sum(a >= 3 for a in actions) <= 1 and sum(bool(a) for a in actions) <= 3,
+                    "overlapping instructions")
             # Same obstacle at a different car is a different assignment.
             candidate = not changed and not buffer
             totals.update(choices=len(choices), doubles=len(doubles), turns=len(turns),
@@ -159,9 +170,9 @@ def audit(host, count):
                              buffer=buffer, repeat_candidate=int(candidate)))
         last_help = help_dir
         state = ride.replay(route[cursor:])
-    require(state["phase"] == "won" and sole_counts == SOLE_ASSISTS[count],
+    require(state["phase"] == "won" and sole_counts == sole_assists(count),
             ("missing sole assist", count, sole_counts))
-    require(not totals["candidates"] and totals["buffers"] == 6, ("recheck repeats", count, totals))
+    require(not totals["candidates"] and totals["buffers"] == 6 + (6-count) and not totals["doubles"], ("recheck repeats", count, totals))
     print(f"3-3 {count}P: {len(rows)} beats, sole assists {sole_counts}, {dict(totals)}")
     return rows
 

@@ -3,7 +3,6 @@
 // character poses, animation and gameplay are native C.
 const fs = require('node:fs');
 const path = require('node:path');
-const sharp = require('sharp');
 const ink='#202f4a', paper='#fff6da', yellow='#ffcf52', mint='#75e5be';
 const coats=['#56bcff','#ff994c','#89dc71','#ff8fa8','#bc9aff','#3aded0'];
 const box=(x,y,w,h,c,r=0,b='none',t=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'" rx="'+r+'" stroke="'+b+'" stroke-width="'+t+'"/>';
@@ -232,7 +231,11 @@ function encode(raw,width){
   }
   return words;
 }
-(async()=>{
+// The title uses these same outlines at a larger scale. Importing them
+// must not regenerate the world atlas or require the Sharp rasterizer.
+module.exports = {assets, ink, paper, yellow, mint, coats};
+if (require.main === module) (async()=>{
+ const sharp = require('sharp');
  const pixels=[],entries=[];
  for(const a of assets){
    const raw=await sharp(Buffer.from(a.source)).ensureAlpha().raw().toBuffer();

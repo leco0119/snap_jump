@@ -210,7 +210,7 @@ throw. Each handoff clears the choice for the next crew.
 | `SJ_BOX_CARRY` | The rider can jump for the hook. The carrier must remain on the ground. |
 | `SJ_BOX_BOARD` | Catch the hook on the right of the bar with horizontal separation ≤ 24 px and feet at y ≤ 218 px. Missing the hook and landing back on the same shoulder allows a fresh attempt. |
 | `SJ_BOX_HOOK` | Feet stay at y = 204 px. A fresh jump releases the rider. Wait until both the hook and projected landing are left of the bar. |
-| `SJ_BOX_AIR` | Before the latch, the released rider keeps the direction of the throw. The original carrier must run with it for five consecutive ticks during the fall. After the latch this mode also permits an ordinary jump. |
+| `SJ_BOX_AIR` | Before the latch, the released rider keeps the direction of the throw. The original carrier may wait under the green marker or intercept the rider on either pass. After the latch this mode also permits an ordinary jump. |
 | `SJ_BOX_SETTLE` | On the original shoulder, keep both players left of the bar and the carrier within 30 px of the fixed landing. Stop for three still ticks with the carrier's direction released to lock the gate. |
 | `SJ_BOX_DROP` | Remount at the parcel. A pending catch resets to the right of the bar. A confirmed catch stays cleared. |
 | `SJ_BOX_DONE` | After the final bar, the grounded carrier reaches x ≤ 69 px at A with the rider mounted. This wins immediately. |
@@ -219,11 +219,11 @@ Call `sj_parcel_hook(&game)` for the active rail's endpoints, hook center,
 direction (−1 left, +1 right) and projected shoulder landing in pixels.
 It returns an inactive, zeroed result outside a pending bar. The clock moves
 4 px per tick with a 12-tick wait at each bumper. While hanging, `landing`
-predicts a release now. After release, `swing` fixes direction, `run` counts
-carrier ticks at 1.5 px/tick or faster up to `SJ_CATCH_RUN`. Braking
-below that speed before the fifth tick resets the count. Reversing before impact cancels
-even a completed approach. On the automatic two-player rail the empty
-hook may reverse independently. A normal 24-tick descent drifts 48 px for two players, 24 px
+predicts a release now. A red trajectory consumes a tap without detaching.
+`aligned` holds the rail for a stationary carrier when the forecast crosses
+no other hat. A fresh tap releases the rider. Moving restarts the rail.
+After release, `swing` fixes direction. `run` drives the stride graphic only.
+The catch requires landing on the assigned shoulder and braking at the marker. A normal 24-tick descent drifts 48 px for two players, 24 px
 for larger groups and 18 px on the short third rail.
 
 `parcel.x` is the center in whole pixels, fixed at impact while settling.
@@ -257,7 +257,7 @@ For 3-3, start with `sj_start(&game, 6, SJ_MINE)`. Any fresh key starts the trai
 The track is shared. Each car follows its right neighbor by one beat.
 A rider leans toward one adjacent car for six steps to prime that car's
 spring. The first cue opens as the front wheel reaches the brass strip,
-45 ticks before the stone. Early taps wait until 22 ticks before the centre.
+one beat minus nine ticks before the stone. Early taps wait until 22 ticks before the centre.
 At a tall rock the cart can wait up to seven more ticks for a charged
 spring. A missing assist still launches a short jump and hits the rock.
 All cars withdraw jumping riders' weight before sampling their neighbors.
@@ -266,7 +266,9 @@ An early jump can coast at the apex for up to seven ticks before descent.
 A single press in the wrong direction can cause both a rock and roof impact.
 Finish the whole tick before starting the shared 96-step retry.
 
-In 3-3 the three sections have five, seven and nine obstacles.
+In 3-3 the three tracks occupy three, three and nine car lengths.
+The last track includes three empty lengths between the jumps. Each beat
+lasts 102 ticks for two riders, plus six ticks per additional rider.
 `sj_mine_route` returns the track length in car spacings, the last
 step including approach and exit, and the sum of prior section durations.
 The next section begins on the very next step. A collision restores the
@@ -274,7 +276,7 @@ current checkpoint, clears controls and waits at step zero. An explicit
 restart resets the whole ride. Only clearing section 3 awards a win.
 
 Seats stay bound to players. `sj_mine_seat(game, position)` walks the
-train from right to left. Only 3-3 moves the tail to the front at each checkpoint.
+train from right to left. 3-3 moves the tail to the front at each checkpoint.
 `sj_mine_arrange` reconstructs the positions on restart and snapshot load.
 Only a successful advance plays the hoist during the existing approach.
 
@@ -287,7 +289,8 @@ requires a helper at takeoff. Charging a lever after launch cannot change
 the flight or turn a late press into a successful assist.
 
 Use `SJ_RUNAWAY` for 3-4. The clear downhill approach starts section 2.
-Sections 2 and 3 use 48 ticks per beat and a 39-tick cue. In section 3
+Use the 3-3 tempo, subtracting six ticks per beat after each transfer.
+The cue starts nine ticks after the previous beat centre. In section 3
 the hook can catch one unassisted jump over a broken rail per attempt.
 The jumper needs at least 32 pixels of clearance. No other cart may crash
 on that tick. Track position and all flight times freeze for up to 240

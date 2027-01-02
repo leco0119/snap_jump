@@ -4,9 +4,20 @@
 LEFT, RIGHT, JUMP = 1, 2, 4
 # Match the arrow prompts on the lead car. Every following car sees the
 # same track one beat later. Other successful pedal assignments are legal.
-TRACKS = {1: "←小→高←", 2: "→高←小→高←", 3: "←小→高←小→高←"}
+TRACKS = {1: "←小→", 2: "→高←", 3: "←小→···→高←"}
 KEY = {"→": RIGHT, "←": LEFT, "高": JUMP, "小": JUMP, "·": 0}
 APPROACH, PITCH = 144, 54
+
+
+def interval(count, level, section):
+    if level < 11:
+        return PITCH
+    return 102 + 6*(count - 2) - (6*(section - 1) if level == 12 else 0)
+
+
+def centre(count, level, section, index=0):
+    """Tick of a zero-based track position under the leading cart."""
+    return APPROACH - PITCH + (index+1)*interval(count, level, section)
 
 
 def first_stretch(count, section):
@@ -42,13 +53,14 @@ def _run(count, section, wrong):
     if count not in range(2, 7) or section not in TRACKS:
         raise ValueError("Choose two to six players and a section from 1 to 3")
     track = TRACKS[section]
+    pitch = interval(count, 11, section)
     total = len(track) + count - 1
     seats = order(count, section)
     hats = [seat + 1 for seat in seats]
     # Faults follow positions on the track. Inputs and captions follow the rider.
     fault, pos, crash = {
         1: (2, 1, f"{hats[0]} 号撞棚了"),
-        2: (6, 1, f"{hats[0]} 号撞石" + (f"，{hats[2]} 号撞棚" if count > 2 else "")),
+        2: (2, 1, f"{hats[0]} 号撞石"),
         3: (total - 1, count - 2, f"车尾 {hats[-1]} 号撞石了"),
     }[section]
     rows = []
@@ -57,24 +69,24 @@ def _run(count, section, wrong):
     def until(step, caption, keys=idle):
         rows.extend([(keys, caption)] * (step - len(rows)))
 
-    intro = {1: "先别帮忙，棚下只要小跳", 2: "夹在中间，看清邻车要跳多高",
+    intro = {1: "先别帮忙，棚下只要小跳", 2: "换了领车，这次要帮忙跳高",
              3: "最后一个，别忘了回身帮车尾"}[section]
     until(8, intro, tuple(KEY[track[0]] if i == seats[0] else 0 for i in range(count)))
-    until(APPROACH - 29, intro)
+    until(centre(count, 11, section) - 29, intro)
     for beat in range(total):
-        center = APPROACH + beat * PITCH
+        center = centre(count, 11, section, beat)
         need = "".join(track[beat-i] if 0 <= beat-i < len(track) else "·" for i in range(count))
         keys = list(idle)
         for seat, tile in zip(seats, need):
             keys[seat] = KEY[tile]
         jumps = "，".join(f"{hat} 号{tile}跳" for hat, tile in zip(hats, need) if tile in "高小")
-        caption = f"第 {beat+1} 拍　{jumps or '低头过梁'}"
+        caption = f"第 {beat+1} 拍　{jumps or '低头过梁'}" if any(keys) else "空轨，松手看看下一组"
         failed = wrong and beat+1 == fault
         if failed:
             seat = seats[pos]
             keys[seat] = LEFT + RIGHT - keys[seat]
             caption = f"{hats[pos]} 号压反了！"
-        elif section == 2 and beat == 5:
+        elif section == 2 and beat == 1:
             caption = f"这次 {hats[1]} 号向右压，帮 {hats[0]} 号高跳"
         elif section == 3 and beat+1 == total-1:
             caption = f"{hats[-2]} 号向左压，帮车尾 {hats[-1]} 号高跳"
@@ -88,7 +100,7 @@ def _run(count, section, wrong):
             until(center + 30, crash)
             break
         until(center + 14, caption, pedals)
-        until(center + (24 if beat+1 == total else PITCH-29), caption)
+        until(center + (24 if beat+1 == total else pitch-29), caption)
     return tuple(rows)
 
 
@@ -105,13 +117,12 @@ def script(count):
             _run(count, 2, False) + _run(count, 3, False) + end)
 
 
-# The lesson and finale. One symbol is one *car length*,
-# including on the fast track where it takes only 48 moving ticks.
-COURSES = {10: ("灯··→", "→高←", "←小→"), 12: ("←小→高←", "→高←小→高←", "←小→断←小→断←小→断←")}
+# One symbol is a car length. Three open slots separate call-and-response groups.
+COURSES = {10: ("灯··→", "→高←", "←小→"), 12: ("←小→", "→高←···←小→", "←小→···→断←")}
 MOVES = {**KEY, "灯": RIGHT, "断": JUMP}
 LESSONS = {
     10: ("先低头过灯，再钻过实心梁", "压向双箭头，让同伴借力跳高", "棚下小跳，把重量挪开"),
-    12: ("进洞前先换一次手", "下坡后每拍 0.8 秒", "三道断轨要借力，棚下只能小跳"),
+    12: ("进洞前先换一次手", "先帮队友跳高，空轨后松开", "棚下小跳，过断轨再借力"),
 }
 
 
@@ -160,14 +171,15 @@ def hook_stretch(count, section, flips=0):
 def fixed_stretch(count, level, section, rescue=False, flips=0):
     track = COURSES[level][section-1]
     seats = runaway_order(count, section, flips) if level == 12 else tuple(range(count))
-    pitch = 48 if level == 12 and section > 1 else PITCH
-    end = APPROACH + (count+len(track)-2)*pitch + 24
-    tail = APPROACH + (count+len(track)-3)*pitch
+    pitch = interval(count, level, section)
+    approach = centre(count, level, section)
+    end = approach + (count+len(track)-2)*pitch + 24
+    tail = approach + (count+len(track)-3)*pitch
     save_tail = rescue and level == 12 and section == 3
     idle = (0,)*count
     for t in range(1, end+1):
-        beat = (t-APPROACH+pitch-9)//pitch
-        due = APPROACH+beat*pitch-t
+        beat = (t-approach+pitch-9)//pitch
+        due = approach+beat*pitch-t
         keys = [0]*count
         caption = LESSONS[level][section-1]
         if section == 1 and t <= 5:

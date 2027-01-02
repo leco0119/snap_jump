@@ -64,6 +64,13 @@ void sj_reel_step(sj_game_t *g)
 {
     sj_parcel_t *b=&g->mail.parcel;
     if (b->gate || b->swing || b->mode==SJ_BOX_SETTLE) return;
+    /* Hold the projected landing for a waiting carrier. Neither a slow
+     * conversation nor a solo seat switch should close the window. */
+    if (b->mode==SJ_BOX_HOOK && sj_parcel_hook(g).aligned) return;
+    if (!sj_reel_enabled(g)) {
+        b->clock=(b->clock+1)%sj_parcel_period(g);
+        return;
+    }
     sj_reel_t r=sj_parcel_reel(g);
     if (!r.visible) return;
     int period=sj_parcel_period(g);
